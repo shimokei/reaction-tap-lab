@@ -90,6 +90,7 @@
   .result-score { font-size: 3.2rem; font-weight: 800; color: var(--cp-text); line-height: 1.2; }
   .result-score .unit { font-size: 1.05rem; color: var(--cp-muted); }
   .result-comment { margin: 10px 0 4px; }
+  .result-blown { color: #7dd3fc; font-size: .92rem; margin: 8px 0 2px; line-height: 1.6; }
   .result-best { color: var(--cp-muted); font-size: .92rem; }
   .result-best .new-record { color: var(--cp-accent); font-weight: 800; }
   .result-brand { color: var(--cp-muted); font-size: .78rem; margin-top: 14px; }
@@ -138,6 +139,7 @@
       <div class="result-title" id="r-title"></div>
       <div class="result-score" id="r-score"></div>
       <p class="result-comment" id="r-comment"></p>
+      <p class="result-blown" id="r-blown"></p>
       <p class="result-best" id="r-best"></p>
       <div class="result-brand">一息ブロウ | あそびば</div>
     </div>
@@ -163,31 +165,31 @@
 
   /* ---------- 段階表（連打数＝溜めた息の量で到達段階が上がる） ---------- */
   var STAGES = [
-    { min: 0,   img: "tgt-wig",    emoji: "🍃", title: "そよ風の人",
+    { min: 0,   img: "tgt-wig",    emoji: "🍃", title: "そよ風の人", name: "上司のかつら",
       resultName: "かつらは、揺れただけ",
       line: "かつらは、ほんの少しだけ揺れた。上司は気づいていない。" },
-    { min: 12,  img: "tgt-wig",    emoji: "💨", title: "かつらハンター",
+    { min: 12,  img: "tgt-wig",    emoji: "💨", title: "かつらハンター", name: "上司のかつら",
       resultName: "上司のかつらを吹き飛ばした！",
       line: "かつらは、きれいに舞い上がった。本人はまだ気づいていない。" },
-    { min: 24,  img: "tgt-papers", emoji: "📄", title: "書類クラッシャー",
+    { min: 24,  img: "tgt-papers", emoji: "📄", title: "書類クラッシャー", name: "書類の山",
       resultName: "書類の山を吹き飛ばした！",
       line: "書類は蝶のように舞った。締め切りも一緒に飛んでいった気がする。" },
-    { min: 36,  img: "tgt-laptop", emoji: "💻", title: "IT機器の天敵",
+    { min: 36,  img: "tgt-laptop", emoji: "💻", title: "IT機器の天敵", name: "ノートパソコン",
       resultName: "ノートパソコンを吹き飛ばした！",
       line: "ノートパソコンは華麗に宙を舞った。データは無事だった（はず）。" },
-    { min: 48,  img: "tgt-window", emoji: "🪟", title: "ガラスブレイカー",
+    { min: 48,  img: "tgt-window", emoji: "🪟", title: "ガラスブレイカー", name: "窓ガラス",
       resultName: "窓ガラスを吹き割った！",
       line: "窓ガラスは気持ちよく割れた。外の風が、とても爽やかだった。" },
-    { min: 60,  img: "tgt-door",   emoji: "🚪", title: "ドアバスター",
+    { min: 60,  img: "tgt-door",   emoji: "🚪", title: "ドアバスター", name: "重いドア",
       resultName: "重いドアを吹き飛ばした！",
       line: "重いドアは、蝶番ごと持っていかれた。開け閉めの手間が省けた。" },
-    { min: 72,  img: "tgt-safe",   emoji: "🔓", title: "金庫開けの達人（物理）",
+    { min: 72,  img: "tgt-safe",   emoji: "🔓", title: "金庫開けの達人（物理）", name: "金庫",
       resultName: "金庫の扉を吹き飛ばした！",
       line: "金庫の扉が開いた。いや、吹き飛んだ。中身には触れていない。" },
-    { min: 86,  img: "tgt-car",    emoji: "🚗", title: "車両担当の悪夢",
+    { min: 86,  img: "tgt-car",    emoji: "🚗", title: "車両担当の悪夢", name: "社用車",
       resultName: "社用車を吹き飛ばした！",
       line: "社用車は、駐車場の向こう側まで転がっていった。始末書も一緒に飛んだ。" },
-    { min: 100, img: "tgt-sign",   emoji: "🏢", title: "伝説の肺活量",
+    { min: 100, img: "tgt-sign",   emoji: "🏢", title: "伝説の肺活量", name: "会社の看板",
       resultName: "会社の看板を吹き飛ばした！",
       line: "会社の看板が飛んだ。もはや災害である。だが、空は青かった。" }
   ];
@@ -224,6 +226,67 @@
       g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
       o.connect(g); g.connect(ctx.destination);
       o.start(); o.stop(ctx.currentTime + dur);
+    } catch (e) { /* 音が出なくても続行 */ }
+  }
+  /* 溜め中の上昇トーン：ペンタトニックを溜まり具合で駆け上がる（コンボ感）。
+     55ms未満は間引き、Oscillatorは短命ワンショットのみ（同時数は自然に制限される） */
+  var PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.7, 1318.5, 1568.0, 1760.0];
+  var lastBlipAt = 0;
+  function pitchBlip(progress) {
+    if (!soundOn) return;
+    try {
+      var now = performance.now();
+      if (now - lastBlipAt < 55) return;
+      lastBlipAt = now;
+      var ctx = ensureAudioCtx();
+      if (!ctx) return;
+      var idx = Math.min(PENTA.length - 1, Math.floor(progress * PENTA.length * 1.4));
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.value = PENTA[idx];
+      g.gain.setValueAtTime(0.05 + progress * 0.04, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.08);
+    } catch (e) { /* 音が出なくても続行 */ }
+  }
+  /* 節目の報酬音：段階アップ時にキラキラ2音 */
+  function sparkle(idx) {
+    var base = 620 + idx * 60;
+    beep(base, 0.06);
+    setTimeout(function () { beep(base * 1.5, 0.09); }, 70);
+  }
+  /* 対象が飛ぶ瞬間の音：短い破裂＋飛翔スイープ（ステップごとにピッチ上昇） */
+  function popSound(step, total) {
+    if (!soundOn) return;
+    try {
+      var ctx = ensureAudioCtx();
+      if (!ctx) return;
+      var t0 = ctx.currentTime;
+      // 破裂（ノイズバースト）
+      var len = Math.floor(ctx.sampleRate * 0.07);
+      var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      var d = buffer.getChannelData(0);
+      for (var i = 0; i < len; i++) { d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8); }
+      var src = ctx.createBufferSource();
+      src.buffer = buffer;
+      var f = ctx.createBiquadFilter();
+      f.type = "bandpass"; f.Q.value = 0.8;
+      f.frequency.value = 1400 + step * 220;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.22, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.07);
+      src.connect(f); f.connect(g); g.connect(ctx.destination);
+      src.start(t0);
+      // 飛翔（ピュッと上がるスイープ）
+      var o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(500 + step * 90, t0);
+      o.frequency.exponentialRampToValueAtTime(1300 + step * 160, t0 + 0.16);
+      og.gain.setValueAtTime(0.07, t0);
+      og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.17);
+      o.connect(og); og.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + 0.18);
     } catch (e) { /* 音が出なくても続行 */ }
   }
   /* タップ音：実音源ファイルを事前にデコードしてバッファ再生する。
@@ -273,9 +336,10 @@
       activeCrackleVoices++;
       var src = audioCtx.createBufferSource();
       src.buffer = buf;
-      src.playbackRate.value = 0.92 + Math.random() * 0.16 + intensity * 0.18;
+      // 溜まるにつれてピッチが上がる（ドパ感の核）：intensity=溜まり具合
+      src.playbackRate.value = 0.85 + intensity * 0.9 + Math.random() * 0.08;
       var g = audioCtx.createGain();
-      g.gain.value = Math.min(1, 0.55 + intensity * 0.45);
+      g.gain.value = Math.min(1, 0.6 + intensity * 0.4);
       src.connect(g); g.connect(audioCtx.destination);
       src.onended = function () { activeCrackleVoices = Math.max(0, activeCrackleVoices - 1); };
       src.start();
@@ -498,10 +562,12 @@
       stageLabel.textContent = stageLabelText(gCount);
       if (idx >= STAGES.length - 1) { stageLabel.classList.add("max"); }
       anim(stageLabel, [{ transform: "scale(1.25)" }, { transform: "scale(1)" }], 160);
-      beep(520 + idx * 70, 0.06);
+      sparkle(idx);
       vibrate(15);
     }
-    crackle(Math.min(1, gCount / 60), gCount === 25 || gCount === 50);
+    var progress = Math.min(1, gCount / GAUGE_MAX);
+    crackle(progress, gCount === 25 || gCount === 50 || gCount === 75);
+    pitchBlip(progress);
     anim(countEl, [{ transform: "scale(1.18)" }, { transform: "scale(1)" }], 110);
   }
 
@@ -539,34 +605,55 @@
     autoBlowTimer = setTimeout(function () { autoBlowTimer = null; blow(); }, 2600);
   }
 
+  var STEP_MS = 300; // 対象が次々飛ぶ間隔
   function blow() {
     if (gState !== "charged") return;
     if (autoBlowTimer !== null) { clearTimeout(autoBlowTimer); autoBlowTimer = null; }
     gState = "blowing";
     var idx = gStageIdx;
     var power = Math.min(1, gCount / GAUGE_MAX);
-    // ヒットストップ：全アニメーションを一瞬止めてから吐く
+    // ヒットストップは最初の1発目だけ：全アニメーションを一瞬止めてから吐く
     playArea.classList.add("hitstop");
     vibrate(idx >= 4 ? [50, 30, 80] : 40);
     setTimeout(function () {
       playArea.classList.remove("hitstop");
       setCharFrame(3);
-      blowSound(power);
+      blowSound(power); // 解放音は溜めた量で派手さが変わる
       if (idx === 0) {
         // かつらが揺れるだけ（情けない）
         anim(tgtWin, [
           { transform: "rotate(0deg)" }, { transform: "rotate(-4deg)" },
           { transform: "rotate(3deg)" }, { transform: "rotate(0deg)" }
         ], 420);
-      } else {
-        setTarget(idx, true);
-        if (idx >= 4) { flashScreen(); }
-        anim(tgtWin, [
-          { transform: "translateX(0) rotate(0deg)", opacity: 1 },
-          { transform: "translateX(" + (40 + idx * 16) + "px) rotate(" + (10 + idx * 4) + "deg)", opacity: idx >= 6 ? 0.25 : 1 }
-        ], 650);
+        setTimeout(function () { showResult(idx); }, 700);
+        return;
       }
-      setTimeout(function () { showResult(idx); }, 900);
+      // 到達段階までの対象が、下位から順に連続で吹き飛ぶ
+      var step = 1;
+      function flyNext() {
+        var s = step;
+        setTarget(s, false);
+        tgtWin.style.transform = "";
+        playBig.textContent = STAGES[s].resultName;
+        // 一拍おいて飛ばす（差分切替＋transformのみ＝軽い）
+        setTimeout(function () {
+          setTarget(s, true);
+          popSound(s, idx);
+          if (s >= 4) { flashScreen(); }
+          anim(tgtWin, [
+            { transform: "translateX(0) rotate(0deg)", opacity: 1 },
+            { transform: "translateX(" + (40 + s * 16) + "px) rotate(" + (10 + s * 4) + "deg)", opacity: s >= 6 ? 0.25 : 1 }
+          ], 380);
+          vibrate(12);
+          step++;
+          if (step <= idx) {
+            setTimeout(flyNext, STEP_MS);
+          } else {
+            setTimeout(function () { showResult(idx); }, 620);
+          }
+        }, 90);
+      }
+      flyNext();
     }, 130);
   }
 
@@ -582,6 +669,14 @@
     document.getElementById("r-title").textContent = "称号「" + st.title + "」（到達 Lv." + idx + "）";
     document.getElementById("r-score").innerHTML = gCount + ' <span class="unit">連打</span>';
     document.getElementById("r-comment").textContent = st.line;
+    var blownEl = document.getElementById("r-blown");
+    if (idx === 0) {
+      blownEl.textContent = "吹き飛ばしたもの：なし（揺れただけ…）";
+    } else {
+      var names = [];
+      for (var bi = 1; bi <= idx; bi++) { names.push(STAGES[bi].name); }
+      blownEl.textContent = "吹き飛ばしたもの：" + names.join(" → ");
+    }
     var prev = loadBest();
     var isNew = !prev || idx > prev.stage || (idx === prev.stage && gCount > prev.count);
     if (isNew) { saveBest({ stage: idx, count: gCount }); }
