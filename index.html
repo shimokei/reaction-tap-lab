@@ -122,6 +122,11 @@
   .stage-row.next .need { color: var(--cp-accent); font-weight: 700; }
   .result-brand { color: var(--cp-muted); font-size: .78rem; margin-top: 14px; }
   .result-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  /* タイトル画面の「あそぶ」ボタン（大きく目立たせる） */
+  .btn-play { width: 100%; font-size: 1.25rem; padding: 16px 28px; margin: 10px 0 4px; }
+  .title-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .howto { text-align: left; margin: 10px 0 2px; padding-left: 1.2em; color: var(--cp-text); font-size: .95rem; }
+  .howto li { margin: 3px 0; }
   .hidden { display: none; }
   #copy-msg { color: var(--cp-accent); font-size: .9rem; min-height: 1.4em; }
 </style>
@@ -129,17 +134,29 @@
 <body>
 <div class="cp-wrap">
 
-  <!-- メイン画面（起動したらすぐ遊べる） -->
-  <section id="screen-main">
+  <!-- タイトル画面（起動時はここだけ表示） -->
+  <section id="screen-title">
     <div class="cp-card">
       <span class="cp-tag">ゲーム</span>
       <h2>一息ブロウ</h2>
       <p>連打で息を溜めて、一気に吐く。それだけのゲームです。溜めた息が強いほど、とんでもないものが吹き飛びます。最初は上司のかつらから。行き着く先は、地球です（たぶん無理）。</p>
-      <p class="cp-meta">遊び方：8秒間タップ連打で息を溜める → タップで一気に吐く ／ スマホのタップだけでOK</p>
       <img class="hero-img" src="assets/img/hero.png" alt="ドット絵：息を溜める人と、かつら">
       <p class="best-label" id="best-label">ベスト記録：まだありません</p>
-      <p><button class="cp-btn secondary" id="btn-sound" type="button">🔊 効果音 ON</button></p>
+      <ul class="howto">
+        <li>「あそぶ」を押すとゲーム開始。8秒間、画面をタップ連打して息を溜めよう</li>
+        <li>時間切れになったら、タップで一気に吐く！</li>
+        <li>連打数が多いほど吹き飛ばせるものが大きくなる：かつら→書類→パソコン→窓ガラス→…→地球！？</li>
+      </ul>
+      <button class="cp-btn btn-play" id="btn-play" type="button">▶ あそぶ</button>
+      <div class="title-actions">
+        <button class="cp-btn secondary" id="btn-sound" type="button">🔊 効果音 ON</button>
+      </div>
+      <p class="cp-meta">スマホのタップだけでOK ／ 音が出ます（音量に注意）</p>
     </div>
+  </section>
+
+  <!-- ゲーム画面（プレイに集中：タイトルや説明文は出さない） -->
+  <section id="screen-game" class="hidden">
     <div class="cp-card">
       <div class="play-area" id="play-area">
         <div class="stage-row">
@@ -174,7 +191,8 @@
     </div>
     <div class="result-actions">
       <button class="cp-btn" id="btn-copy" type="button">結果をコピーしてシェア</button>
-      <button class="cp-btn secondary" id="btn-retry" type="button">もう一度プレイ</button>
+      <button class="cp-btn secondary" id="btn-retry" type="button">もう一度あそぶ</button>
+      <button class="cp-btn secondary" id="btn-home" type="button">タイトルへもどる</button>
     </div>
     <p id="copy-msg"></p>
   </section>
@@ -521,7 +539,8 @@
 
   /* ---------- 画面 ---------- */
   var screens = {
-    main: document.getElementById("screen-main"),
+    title: document.getElementById("screen-title"),
+    game: document.getElementById("screen-game"),
     result: document.getElementById("screen-result")
   };
   function show(name) {
@@ -615,7 +634,7 @@
     anim(countEl, [{ transform: "scale(1.18)" }, { transform: "scale(1)" }], 110);
   }
 
-  function startFill() {
+  function startFill(countFirstTap) {
     gState = "filling";
     gCount = 0;
     gStageIdx = 0;
@@ -623,7 +642,9 @@
     countEl.classList.remove("hidden");
     playBig.textContent = "息を溜めろ！";
     playSub.textContent = "連打！連打！連打！";
-    onTapDuringFill();
+    // プレイエリアのタップで始めた場合だけ、そのタップを1回目として数える
+    // （「あそぶ」ボタンで始めた場合はボタンのタップを数えない）
+    if (countFirstTap) { onTapDuringFill(); }
     gInterval = setInterval(function () {
       var left = gEndsAt - performance.now();
       if (left <= 0) {
@@ -772,7 +793,7 @@
 
   playArea.addEventListener("pointerdown", function (e) {
     e.preventDefault();
-    if (gState === "ready") { startFill(); }
+    if (gState === "ready") { startFill(true); }
     else if (gState === "filling") {
       if (performance.now() < gEndsAt) { onTapDuringFill(); }
     }
@@ -784,9 +805,27 @@
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
   document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
 
-  document.getElementById("btn-retry").addEventListener("click", function () {
+  /* ゲーム開始（タイトル画面の「あそぶ」／結果画面の「もう一度あそぶ」共通）。
+     音の初期化はこのタップ（ユーザー操作）のタイミングで行う：
+     AudioContextの生成・再開と音源の事前デコードをここで済ませると、
+     ブラウザの自動再生制限に引っかからず、プレイ中に音が遅れない。 */
+  function startGame() {
+    ensureAudioCtx();
+    loadCrackleBuffers();
     resetGame();
-    show("main");
+    show("game");
+    startFill(false);
+  }
+  document.getElementById("btn-play").addEventListener("click", function () {
+    startGame();
+  });
+  document.getElementById("btn-retry").addEventListener("click", function () {
+    startGame();
+  });
+  document.getElementById("btn-home").addEventListener("click", function () {
+    resetGame();
+    refreshBestLabel();
+    show("title");
   });
   document.getElementById("btn-copy").addEventListener("click", function () {
     var msg = document.getElementById("copy-msg");
@@ -807,6 +846,7 @@
 
   resetGame();
   refreshBestLabel();
+  show("title");
 })();
 </script>
 </body>
