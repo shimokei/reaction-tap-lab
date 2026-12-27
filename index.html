@@ -70,6 +70,13 @@
   .time-left { font-size: 1.15rem; font-weight: 800; color: #ffb020; }
   .time-bar { width: 100%; max-width: 420px; height: 10px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
   .time-bar > div { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff5d8f, #ffb020); transition: width .05s linear; }
+  .play-area { position: relative; overflow: hidden; }
+  .tap-combo { font-size: 1.3rem; font-weight: 800; color: #ffb020; text-shadow: 0 0 14px rgba(255,176,32,.7); min-height: 1.5em; }
+  .particle { position: absolute; pointer-events: none; font-size: 1.5rem; z-index: 3; animation: particle-fly .6s ease-out forwards; }
+  @keyframes particle-fly { 0% { transform: translate(-50%,-50%) scale(.6); opacity: 1; } 100% { transform: translate(-50%,-190%) scale(1.35) rotate(24deg); opacity: 0; } }
+  .play-area.stage2 { box-shadow: 0 0 38px rgba(255,93,143,.5); }
+  .play-area.stage3 { box-shadow: 0 0 52px rgba(255,176,32,.65); border-color: #ffb020; }
+  .result-mission.great { color: #ffd94d; border: 1px solid #ffd94d; box-shadow: 0 0 22px rgba(255,217,77,.55); font-size: 1.15rem; }
 
   /* 結果カード（スクショ前提で見栄えよく） */
   .result-card {
@@ -109,15 +116,16 @@
     <div class="mode-grid">
       <button class="mode-btn" id="btn-mode-reaction" type="button">
         <span class="mode-name">⚡ 反応速度テスト</span>
-        <span class="mode-desc">🎯 ミッション：緑になったら0.25秒以内にタップしよう。反応タイム（ms）を計測します。</span>
+        <span class="mode-desc">🚀 タップして宇宙船を救おう！緑になったら0.25秒以内にタップで成功、0.20秒以内で大成功。</span>
         <span class="mode-best" id="best-reaction-label">ベスト記録：まだありません</span>
       </button>
       <button class="mode-btn" id="btn-mode-tap" type="button">
         <span class="mode-name">👆 10秒連打テスト</span>
-        <span class="mode-desc">🎯 ミッション：10秒で50回タップを達成しよう。何回叩けるか計測します。</span>
+        <span class="mode-desc">🚀 連打してロケットを発射させよう！50回以上で成功、70回以上で大成功。</span>
         <span class="mode-best" id="best-tap-label">ベスト記録：まだありません</span>
       </button>
     </div>
+    <p><button class="cp-btn secondary" id="btn-sound" type="button">🔊 効果音 ON</button></p>
   </section>
 
   <!-- 反応速度：プレイ画面 -->
@@ -125,7 +133,7 @@
     <div class="cp-card">
       <div class="play-area" id="reaction-area">
         <div class="big" id="reaction-big">タップでスタート</div>
-        <div class="sub" id="reaction-sub">🎯 緑になったら0.25秒以内にタップしよう！早すぎるとフライングです</div>
+        <div class="sub" id="reaction-sub">🚀 宇宙船がピンチ！緑になったら0.25秒以内にタップして救おう（0.20秒以内で大成功）。早すぎるとフライングです</div>
       </div>
       <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-reaction-back" type="button">モード選択に戻る</button></p>
     </div>
@@ -137,9 +145,10 @@
       <div class="play-area" id="tap-area">
         <div class="big" id="tap-big">タップでスタート</div>
         <div class="tap-count hidden" id="tap-count">0</div>
+        <div class="tap-combo hidden" id="tap-combo"></div>
         <div class="time-left hidden" id="tap-time"></div>
         <div class="time-bar hidden" id="tap-bar-wrap"><div id="tap-bar"></div></div>
-        <div class="sub" id="tap-sub">🎯 10秒で50回タップを達成しよう！合図と同時に連打が始まります</div>
+        <div class="sub" id="tap-sub">🚀 連打してロケットを発射させよう！50回以上で発射成功、70回以上で大成功</div>
       </div>
       <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-tap-back" type="button">モード選択に戻る</button></p>
     </div>
@@ -173,6 +182,73 @@
 
   var LS_REACTION = "rtl_best_reaction_ms";
   var LS_TAP = "rtl_best_tap_count";
+  var LS_SOUND = "rtl_sound_on";
+
+  /* ---------- 効果音（WebAudio合成・軽量） ---------- */
+  var soundOn = (function () { try { return localStorage.getItem(LS_SOUND) !== "0"; } catch (e) { return true; } })();
+  var audioCtx = null;
+  function beep(freq, dur) {
+    if (!soundOn) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.resume) { audioCtx.resume(); }
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "square";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.045, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* 音が出なくても続行 */ }
+  }
+  /* パリパリ音：短く鋭いノイズバーストを2連で合成（ワックスが割れる質感狙い）。
+     intensity(0..1) で帯域と音量が上がり、毎回ランダムに揺らして単調さを避ける */
+  function crackle(intensity) {
+    if (!soundOn) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.resume) { audioCtx.resume(); }
+      var t0 = audioCtx.currentTime;
+      [0, 0.028].forEach(function (offset, idx) {
+        var dur = idx === 0 ? 0.055 : 0.04;
+        var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+        var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        var d = buffer.getChannelData(0);
+        for (var i = 0; i < len; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+        }
+        var src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = 0.9 + Math.random() * 0.35 + intensity * 0.25;
+        var f = audioCtx.createBiquadFilter();
+        f.type = "bandpass";
+        f.frequency.value = 1700 + Math.random() * 1300 + intensity * 900 - idx * 350;
+        f.Q.value = 0.8;
+        var g = audioCtx.createGain();
+        var vol = (idx === 0 ? 0.16 : 0.10) + intensity * 0.08;
+        g.gain.setValueAtTime(vol, t0 + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + offset + dur);
+        src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+        src.start(t0 + offset);
+      });
+    } catch (e) { /* 音が出なくても続行 */ }
+  }
+  function vibrate(pattern) {
+    try { if (navigator.vibrate) { navigator.vibrate(pattern); } } catch (e) {}
+  }
+  var soundBtn = document.getElementById("btn-sound");
+  function refreshSoundBtn() { soundBtn.textContent = soundOn ? "🔊 効果音 ON" : "🔇 効果音 OFF"; }
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem(LS_SOUND, soundOn ? "1" : "0"); } catch (e) {}
+    refreshSoundBtn();
+    if (soundOn) { beep(660, 0.07); }
+  });
+  refreshSoundBtn();
 
   function loadBest(key) {
     try {
@@ -216,7 +292,7 @@
     document.getElementById("r-score").innerHTML = opts.scoreHtml;
     var missionEl = document.getElementById("r-mission");
     missionEl.textContent = opts.missionText || "";
-    missionEl.className = "result-mission " + (opts.missionAchieved ? "achieved" : "missed");
+    missionEl.className = "result-mission " + (opts.missionTier === "great" ? "great" : opts.missionTier === "ok" ? "achieved" : "missed");
     document.getElementById("r-comment").textContent = opts.comment;
     var bestEl = document.getElementById("r-best");
     if (opts.isNewRecord) {
@@ -246,7 +322,7 @@
     rState = "idle";
     reactionArea.className = "play-area";
     reactionBig.textContent = "タップでスタート";
-    reactionSub.textContent = "🎯 緑になったら0.25秒以内にタップしよう！早すぎるとフライングです";
+    reactionSub.textContent = "🚀 宇宙船がピンチ！緑になったら0.25秒以内にタップして救おう（0.20秒以内で大成功）。早すぎるとフライングです";
   }
 
   function reactionRank(ms) {
@@ -282,6 +358,8 @@
     } else if (rState === "go") {
       var ms = Math.round(performance.now() - rStartAt);
       rState = "idle";
+      crackle(0.6);
+      vibrate(ms <= 200 ? [40, 30, 80] : 20);
       var rank = reactionRank(ms);
       var prevBest = loadBest(LS_REACTION);
       var isNew = prevBest === null || ms < prevBest;
@@ -294,16 +372,18 @@
         mode: "reaction",
         emoji: rank.emoji,
         title: rank.title,
-        missionAchieved: ms <= 250,
-        missionText: ms <= 250
-          ? "🎯 ミッション達成！（目標：0.25秒以内）"
-          : "🎯 ミッション未達成（目標0.25秒以内まで あと " + (ms - 250) + " ms）",
+        missionTier: ms <= 200 ? "great" : ms <= 250 ? "ok" : "miss",
+        missionText: ms <= 200
+          ? "🏆 大成功！宇宙船を救った！（0.20秒以内クリア）"
+          : ms <= 250
+            ? "🎯 成功！宇宙船を救った（0.25秒以内クリア）"
+            : "💦 あと少し！（0.25秒以内まで あと " + (ms - 250) + " ms）",
         scoreHtml: ms + ' <span class="unit">ms</span>',
         comment: rank.comment,
         isNewRecord: isNew,
         bestText: bestText,
         rawScore: ms,
-        shareText: "【反応速度テスト】私の反応速度は " + ms + "ms、称号は「" + rank.title + "」でした！" + (ms <= 250 ? "ミッション（0.25秒以内）達成🎯" : "ミッション（0.25秒以内）は未達成") + " #反応速度テスト " + location.href
+        shareText: "【反応速度テスト】私の反応速度は " + ms + "ms、称号は「" + rank.title + "」でした！" + (ms <= 200 ? "宇宙船救出ミッション大成功🏆" : ms <= 250 ? "宇宙船救出ミッション成功🎯" : "宇宙船救出ミッションはあと少し") + " #反応速度テスト " + location.href
       });
     }
   });
@@ -328,11 +408,45 @@
   var tCount = 0;
   var tEndsAt = 0;
   var tInterval = null;
+  var tCombo = 0;
+  var tLastTapAt = 0;
+  var tapComboEl = document.getElementById("tap-combo");
+  var PARTICLES = ["✨", "💥", "⭐", "🔥", "💫"];
+  function spawnParticle(e) {
+    try {
+      if (!e || typeof e.clientX !== "number" || !tapArea.appendChild) return;
+      var rect = tapArea.getBoundingClientRect ? tapArea.getBoundingClientRect() : { left: 0, top: 0 };
+      var s = document.createElement("span");
+      s.className = "particle";
+      s.textContent = PARTICLES[Math.floor(Math.random() * PARTICLES.length)];
+      s.style.left = (e.clientX - rect.left) + "px";
+      s.style.top = (e.clientY - rect.top) + "px";
+      tapArea.appendChild(s);
+      setTimeout(function () { if (s.parentNode) { s.parentNode.removeChild(s); } }, 650);
+    } catch (err) { /* エフェクトが出なくても続行 */ }
+  }
+  function tapFeedback(e) {
+    var nowMs = performance.now();
+    tCombo = (nowMs - tLastTapAt < 350) ? tCombo + 1 : 1;
+    tLastTapAt = nowMs;
+    if (tCombo >= 5) {
+      tapComboEl.textContent = "🔥 " + tCombo + " COMBO";
+      tapComboEl.classList.remove("hidden");
+    }
+    crackle(Math.min(1, tCount / 60));
+    spawnParticle(e);
+    if (tCount === 25) { tapArea.classList.add("stage2"); vibrate(20); }
+    if (tCount === 50) { tapArea.classList.add("stage3"); vibrate([30, 30, 30]); beep(990, 0.09); }
+  }
 
   function tapReset() {
     if (tInterval !== null) { clearInterval(tInterval); tInterval = null; }
     tState = "idle";
     tCount = 0;
+    tCombo = 0;
+    tLastTapAt = 0;
+    tapComboEl.textContent = "";
+    tapComboEl.classList.add("hidden");
     tapArea.className = "play-area";
     tapBig.textContent = "タップでスタート";
     tapBig.classList.remove("hidden");
@@ -340,7 +454,7 @@
     tapTimeEl.classList.add("hidden");
     tapBarWrap.classList.add("hidden");
     tapBar.style.width = "100%";
-    tapSub.textContent = "🎯 10秒で50回タップを達成しよう！合図と同時に連打が始まります";
+    tapSub.textContent = "🚀 連打してロケットを発射させよう！50回以上で発射成功、70回以上で大成功";
   }
 
   function tapRank(count) {
@@ -355,6 +469,9 @@
     if (tInterval !== null) { clearInterval(tInterval); tInterval = null; }
     tState = "idle";
     var count = tCount;
+    if (count >= 70) { vibrate([60, 40, 60, 40, 140]); beep(880, 0.09); setTimeout(function () { beep(1320, 0.12); }, 110); }
+    else if (count >= 50) { vibrate(70); beep(990, 0.1); }
+    else { beep(440, 0.08); }
     var rank = tapRank(count);
     var prevBest = loadBest(LS_TAP);
     var isNew = prevBest === null || count > prevBest;
@@ -367,16 +484,18 @@
       mode: "tap",
       emoji: rank.emoji,
       title: rank.title,
-      missionAchieved: count >= 50,
-      missionText: count >= 50
-        ? "🎯 ミッション達成！（目標：10秒で50回）"
-        : "🎯 ミッション未達成（目標50回まで あと " + (50 - count) + " 回）",
+      missionTier: count >= 70 ? "great" : count >= 50 ? "ok" : "miss",
+      missionText: count >= 70
+        ? "🏆 大成功！ロケットは大気圏を突破した！（70回以上）"
+        : count >= 50
+          ? "🎯 成功！ロケット発射成功！（50回達成）"
+          : "💦 あと少し！（発射まで あと " + (50 - count) + " 回）",
       scoreHtml: count + ' <span class="unit">回 / 10秒</span>',
       comment: rank.comment,
       isNewRecord: isNew,
       bestText: bestText,
       rawScore: count,
-      shareText: "【10秒連打テスト】私は10秒で " + count + " 回タップ、称号は「" + rank.title + "」でした！" + (count >= 50 ? "ミッション（50回）達成🎯" : "ミッション（50回）まであと " + (50 - count) + " 回") + " #10秒連打 " + location.href
+      shareText: "【10秒連打テスト】私は10秒で " + count + " 回タップ、称号は「" + rank.title + "」でした！" + (count >= 70 ? "ロケット発射ミッション大成功🏆" : count >= 50 ? "ロケット発射ミッション成功🎯" : "ロケット発射まであと " + (50 - count) + " 回") + " #10秒連打 " + location.href
     });
   }
 
@@ -385,6 +504,7 @@
     if (tState === "idle") {
       tState = "running";
       tCount = 1;
+      tapFeedback(e);
       tEndsAt = performance.now() + 10000;
       tapArea.className = "play-area running";
       tapBig.classList.add("hidden");
@@ -413,6 +533,7 @@
         tapCountEl.classList.remove("pop");
         void tapCountEl.offsetWidth;
         tapCountEl.classList.add("pop");
+        tapFeedback(e);
       }
     }
   });
