@@ -127,6 +127,13 @@
   .title-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .howto { text-align: left; margin: 10px 0 2px; padding-left: 1.2em; color: var(--cp-text); font-size: .95rem; }
   .howto li { margin: 3px 0; }
+  /* 開始カウントダウン（数字は大きく、演出は transform の拡大のみ＝軽い） */
+  .count-num {
+    font-size: 6rem; font-weight: 800; line-height: 1.1; color: var(--cp-accent);
+    min-height: 1.1em; text-align: center;
+  }
+  .count-num.go { color: #22e6a8; font-size: 3.2rem; }
+  .count-actions { display: flex; justify-content: center; margin-top: 12px; }
   .hidden { display: none; }
   #copy-msg { color: var(--cp-accent); font-size: .9rem; min-height: 1.4em; }
 </style>
@@ -143,7 +150,7 @@
       <img class="hero-img" src="assets/img/hero.png" alt="ドット絵：息を溜める人と、かつら">
       <p class="best-label" id="best-label">ベスト記録：まだありません</p>
       <ul class="howto">
-        <li>「あそぶ」を押すとゲーム開始。8秒間、画面をタップ連打して息を溜めよう</li>
+        <li>「あそぶ」を押すとカウントダウン（3・2・1）のあとゲーム開始。8秒間、画面をタップ連打して息を溜めよう</li>
         <li>時間切れになったら、タップで一気に吐く！</li>
         <li>連打数が多いほど吹き飛ばせるものが大きくなる：かつら→書類→パソコン→窓ガラス→…→地球！？</li>
       </ul>
@@ -170,6 +177,10 @@
         <div class="time-left" id="time-left"></div>
         <div class="time-bar"><div id="time-fill"></div></div>
         <div class="sub" id="play-sub">8秒間、画面を連打して息を溜めよう。溜めた分だけ、吹き飛ばせるものが大きくなります</div>
+        <div class="count-num hidden" id="count-num"></div>
+      </div>
+      <div class="count-actions hidden" id="count-actions">
+        <button class="cp-btn secondary" id="btn-count-back" type="button">タイトルへもどる</button>
       </div>
     </div>
   </section>
@@ -561,6 +572,8 @@
   var charStrip = document.getElementById("char-strip");
   var tgtStrip = document.getElementById("tgt-strip");
   var tgtWin = tgtStrip.parentNode;
+  var countNumEl = document.getElementById("count-num");
+  var countActionsEl = document.getElementById("count-actions");
 
   function setCharFrame(frame) {
     charStrip.style.transform = "translateX(" + (-96 * frame) + "px)";
@@ -583,16 +596,27 @@
   }
 
   /* ---------- ゲーム本体 ---------- */
-  var gState = "ready"; // ready | filling | charged | blowing
+  var gState = "ready"; // ready | countdown | filling | charged | blowing
   var gCount = 0;
   var gEndsAt = 0;
   var gInterval = null;
   var gStageIdx = 0;
   var autoBlowTimer = null;
+  var countTimers = [];
+
+  function clearCountTimers() {
+    countTimers.forEach(function (t) { clearTimeout(t); });
+    countTimers = [];
+  }
 
   function resetGame() {
     if (gInterval !== null) { clearInterval(gInterval); gInterval = null; }
     if (autoBlowTimer !== null) { clearTimeout(autoBlowTimer); autoBlowTimer = null; }
+    clearCountTimers();
+    countNumEl.classList.add("hidden");
+    countNumEl.classList.remove("go");
+    countNumEl.textContent = "";
+    countActionsEl.classList.add("hidden");
     gState = "ready";
     gCount = 0;
     gStageIdx = 0;
@@ -809,13 +833,54 @@
      音の初期化はこのタップ（ユーザー操作）のタイミングで行う：
      AudioContextの生成・再開と音源の事前デコードをここで済ませると、
      ブラウザの自動再生制限に引っかからず、プレイ中に音が遅れない。 */
+  /* 開始カウントダウン：3・2・1・スタート！のあとに連打受付を開始する。
+     カウント中は gState="countdown" で、プレイエリアのタップは数えない。
+     数字の演出は transform の拡大のみ（軽い）。 */
+  var COUNT_STEP_MS = 700;
+  function startCountdown() {
+    gState = "countdown";
+    playBig.textContent = "よーい…";
+    playSub.textContent = "カウントダウンのあと、8秒間連打して息を溜めよう";
+    countNumEl.classList.remove("hidden");
+    countNumEl.classList.remove("go");
+    countActionsEl.classList.remove("hidden");
+    var nums = ["3", "2", "1"];
+    nums.forEach(function (n, i) {
+      countTimers.push(setTimeout(function () {
+        countNumEl.textContent = n;
+        anim(countNumEl, [{ transform: "scale(1.5)" }, { transform: "scale(1)" }], 260);
+        beep(440, 0.09);
+        vibrate(10);
+      }, i * COUNT_STEP_MS));
+    });
+    countTimers.push(setTimeout(function () {
+      countNumEl.textContent = "スタート！";
+      countNumEl.classList.add("go");
+      anim(countNumEl, [{ transform: "scale(1.35)" }, { transform: "scale(1)" }], 300);
+      beep(880, 0.16);
+      vibrate(30);
+    }, nums.length * COUNT_STEP_MS));
+    countTimers.push(setTimeout(function () {
+      countNumEl.classList.add("hidden");
+      countActionsEl.classList.add("hidden");
+      clearCountTimers();
+      startFill(false);
+    }, nums.length * COUNT_STEP_MS + 450));
+  }
+
   function startGame() {
     ensureAudioCtx();
     loadCrackleBuffers();
     resetGame();
     show("game");
-    startFill(false);
+    startCountdown();
   }
+  document.getElementById("btn-count-back").addEventListener("click", function () {
+    // カウントダウン中の中断：タイマーを止めてタイトルへ戻る
+    resetGame();
+    refreshBestLabel();
+    show("title");
+  });
   document.getElementById("btn-play").addEventListener("click", function () {
     startGame();
   });
