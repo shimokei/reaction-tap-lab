@@ -93,6 +93,33 @@
   .result-blown { color: #7dd3fc; font-size: .92rem; margin: 8px 0 2px; line-height: 1.6; }
   .result-best { color: var(--cp-muted); font-size: .92rem; }
   .result-best .new-record { color: var(--cp-accent); font-weight: 800; }
+  /* 到達一覧（結果表示時に1回だけ生成、アニメーションなし） */
+  .stage-list-head { margin: 18px 0 8px; font-weight: 800; font-size: .98rem; color: var(--cp-text); text-align: left; }
+  .stage-list { text-align: left; }
+  .stage-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 10px; margin-bottom: 5px;
+    background: rgba(255,255,255,.05); font-size: .88rem; line-height: 1.35;
+  }
+  .stage-row .lv { font-weight: 800; color: var(--cp-muted); flex: none; width: 3.2em; }
+  .stage-row .nm { font-weight: 700; }
+  .stage-row .tl { color: var(--cp-muted); font-size: .8rem; }
+  .stage-row .need { margin-left: auto; flex: none; color: var(--cp-muted); font-size: .78rem; }
+  .stage-row .mark { flex: none; width: 1.3em; text-align: center; }
+  .stage-row.reached { background: rgba(34,230,168,.14); }
+  .stage-row.reached .lv { color: #22e6a8; }
+  .stage-row.unreached { opacity: .45; }
+  .stage-row.here {
+    background: rgba(255,176,32,.20);
+    border: 2px solid var(--cp-accent);
+    font-size: .95rem;
+  }
+  .stage-row.here .lv { color: var(--cp-accent); }
+  .here-badge {
+    display: block; margin-top: 3px;
+    color: var(--cp-accent); font-weight: 800; font-size: .85rem;
+  }
+  .stage-row.next .need { color: var(--cp-accent); font-weight: 700; }
   .result-brand { color: var(--cp-muted); font-size: .78rem; margin-top: 14px; }
   .result-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
   .hidden { display: none; }
@@ -141,6 +168,8 @@
       <p class="result-comment" id="r-comment"></p>
       <p class="result-blown" id="r-blown"></p>
       <p class="result-best" id="r-best"></p>
+      <div class="stage-list-head">📋 到達一覧 ― あなたはどこまでいけた？</div>
+      <div class="stage-list" id="r-stage-list"></div>
       <div class="result-brand">一息ブロウ | あそびば</div>
     </div>
     <div class="result-actions">
@@ -704,6 +733,30 @@
     } else {
       bestEl.textContent = bestLabelText(best);
     }
+    /* 到達一覧：全段階を縦に並べ、到達点にマーカーを付ける（結果表示時に1回だけ生成） */
+    (function () {
+      var html = "";
+      for (var li = 0; li < STAGES.length; li++) {
+        var s = STAGES[li];
+        var reached = li <= idx && li >= 1;
+        var isHere = li === idx;
+        var cls = "stage-row" + (isHere ? " here" : (li <= idx ? " reached" : " unreached")) + (li === idx + 1 ? " next" : "");
+        var mark = isHere ? "👈" : (li < idx ? "✅" : (li === 0 && idx === 0 ? "🍃" : "🔒"));
+        var status = li === 0
+          ? (idx === 0 ? "揺らしただけ…" : "通過")
+          : (reached ? "吹き飛ばした！" : (li === idx + 1 ? "次の目標！" : "まだ先"));
+        html += '<div class="' + cls + '">'
+          + '<span class="mark">' + mark + '</span>'
+          + '<span class="lv">Lv.' + li + '</span>'
+          + '<span><span class="nm">' + s.emoji + " " + s.name + '</span> '
+          + '<span class="tl">称号「' + s.title + '」／' + status + '</span>'
+          + (isHere ? '<span class="here-badge">👈 あなたはここまでいきました！</span>' : "")
+          + '</span>'
+          + '<span class="need">' + s.min + '回〜</span>'
+          + "</div>";
+      }
+      document.getElementById("r-stage-list").innerHTML = html;
+    })();
     document.getElementById("copy-msg").textContent = "";
     lastShareText = idx === 0
       ? "【一息ブロウ】連打" + gCount + "回したのに、かつらは揺れただけ。称号は「そよ風の人」。「" + st.line + "」 #一息ブロウ " + location.href
