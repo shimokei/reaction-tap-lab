@@ -3,23 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>反応速度＆10秒連打テスト | あそびば</title>
-<meta name="description" content="あなたの反応速度は何ミリ秒？合図にタップする反応速度テストと、10秒で何回タップできるか競う連打テスト。称号付き結果カードでシェアしよう。">
-<meta property="og:title" content="反応速度＆10秒連打テスト | あそびば">
-<meta property="og:description" content="反応速度（ms）と10秒連打回数を計測。あなたの称号は…？">
+<title>一息ブロウ | あそびば</title>
+<meta name="description" content="連打で息を溜めて、一気に吐く。それだけのゲーム。溜めた息が強いほど、とんでもないものが吹き飛びます。最初は上司のかつらから。">
+<meta property="og:title" content="一息ブロウ | あそびば">
+<meta property="og:description" content="連打で息を溜めて、一気に吐く。何を吹き飛ばせるかは、あなたの肺活量次第。">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://shimokei.github.io/reaction-tap-lab/assets/img/ogp.jpg">
 <link rel="stylesheet" href="assets/common.css">
 <script src="assets/analytics.js"></script>
 <style>
   /* ===== ダブルタップ拡大・タップ遅延対策（全要素） ===== */
-  html, body, button, a, .play-area, .mode-btn {
+  html, body, button, a, .play-area {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
-  .play-area, .mode-btn, .cp-btn { user-select: none; -webkit-user-select: none; }
+  .play-area, .cp-btn { user-select: none; -webkit-user-select: none; }
 
-  /* ===== ゲームテーマ（ダーク×ネオン／発光は最小限、色変化で魅せる） ===== */
+  /* ===== ゲームテーマ（ダーク×ネオン／発光は最小限、色と大きさで魅せる） ===== */
   body {
     --cp-bg: #0b1020;
     --cp-surface: #151c33;
@@ -32,83 +32,50 @@
     color: var(--cp-text);
   }
   .cp-tag { background: rgba(255,176,32,.16); color: var(--cp-accent); }
-
-  .mode-grid { display: grid; gap: 12px; }
-  .mode-btn {
-    display: block; width: 100%; text-align: left; cursor: pointer;
-    background: var(--cp-surface); color: var(--cp-text);
-    border: 1px solid var(--cp-border); border-radius: var(--cp-radius);
-    padding: 16px; font-size: 1rem;
-  }
-  .mode-btn:hover, .mode-btn:active { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
-  .mode-btn .mode-name { font-weight: 800; font-size: 1.1rem; display: block; }
-  .mode-btn .mode-desc { color: var(--cp-muted); font-size: .88rem; display: block; margin-top: 2px; }
-  .mode-btn .mode-best { color: var(--cp-accent); font-size: .88rem; font-weight: 700; display: block; margin-top: 6px; }
-  #btn-mode-reaction { border-left: 6px solid #22e6a8; }
-  #btn-mode-reaction .mode-best { color: #22e6a8; }
-  #btn-mode-tap { border-left: 6px solid #ff5d8f; }
-  #btn-mode-tap .mode-best { color: #ff5d8f; }
+  .hero-img { width: 100%; border-radius: 14px; display: block; margin: 10px 0 4px; image-rendering: pixelated; }
+  .best-label { color: var(--cp-accent); font-weight: 700; font-size: .92rem; }
 
   .play-area {
-    border-radius: 20px; padding: 40px 16px; text-align: center;
+    border-radius: 20px; padding: 26px 16px 30px; text-align: center;
     cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     touch-action: manipulation; border: 2px solid var(--cp-border);
     background: var(--cp-surface); color: var(--cp-text); min-height: 300px;
     display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px;
     position: relative; overflow: hidden;
-    transition: background-color .18s linear, border-color .18s linear;
+    /* 第2次性能改善: 全面要素の background-color transition は使わない（即時切替） */
   }
-  .play-area .big { font-size: 2rem; font-weight: 800; letter-spacing: .02em; }
-  .play-area .sub { color: var(--cp-muted); font-size: .95rem; }
-  /* 状態は「全面の色変化」で表現（box-shadowの発光は使わない） */
-  .play-area.waiting { background: #a8230f; border-color: #ff4b33; color: #fff; }
-  .play-area.waiting .sub { color: #ffd9d3; }
-  .play-area.go { background: #0e9e57; border-color: #22e6a8; color: #fff; }
-  .play-area.go .sub { color: #d2f2df; }
-  .play-area.running { background: #33122b; border-color: #ff5d8f; }
-  .play-area.stage2 { background: #4a1030; border-color: #ff5d8f; }
-  .play-area.stage3 { background: #6e3410; border-color: #ffb020; }
-  .tap-count { font-size: 4.6rem; font-weight: 800; line-height: 1; color: #fff; }
-  .time-left { font-size: 1.15rem; font-weight: 800; color: #ffb020; }
-  .time-bar { width: 100%; max-width: 420px; height: 10px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
-  /* バーは width ではなく transform: scaleX で伸縮（コンポジットのみで安い） */
-  .time-bar > div { height: 100%; width: 100%; border-radius: 999px; background: #ff5d8f; transform-origin: left center; transform: scaleX(1); }
-  .time-bar.pulse > div { background: #ffb020; }
-  .tap-combo { font-size: 1.3rem; font-weight: 800; color: #ffb020; min-height: 1.5em; }
+  .play-area .big { font-size: 1.7rem; font-weight: 800; letter-spacing: .02em; }
+  .play-area .sub { color: var(--cp-muted); font-size: .95rem; min-height: 1.5em; }
+  .play-area.charged { background: #12331f; border-color: #22e6a8; }
 
-  /* ===== ドット絵スプライト（steps()で連射的に切り替え＝映像を流す感覚） ===== */
-  .sprite { image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
-  .sprite-rocket {
-    width: 84px; height: 132px;
-    background-image: url("assets/img/rocket-sheet.png");
-    background-size: 252px 132px;
-    animation: rocket-flick .36s steps(3) infinite;
-  }
-  @keyframes rocket-flick { from { background-position: 0 0; } to { background-position: -252px 0; } }
-  .sprite-rocket.fast { animation-duration: .21s; }
-  .sprite-rocket.turbo { animation-duration: .12s; }
-  .sprite-rocket.small { transform: scale(.72); }
-  .rocket-bob { animation: rocket-bob .5s ease-in-out infinite alternate; }
-  @keyframes rocket-bob { from { transform: translateY(0); } to { transform: translateY(-9px); } }
-  /* タップ位置に出る星スパーク：要素は1個を使い回し、steps(4)で切り替える */
-  .burst {
-    position: absolute; width: 72px; height: 72px; z-index: 3;
-    background-image: url("assets/img/star-sheet.png");
-    background-size: 288px 72px; background-position: 0 0;
-    image-rendering: pixelated; pointer-events: none; opacity: 0;
-  }
-  .hero-img { width: 100%; border-radius: 14px; display: block; margin: 10px 0 4px; image-rendering: pixelated; }
-  .result-img { width: 46%; max-width: 168px; display: block; margin: 2px auto 8px; image-rendering: pixelated; animation: result-pop .35s ease-out; }
-  @keyframes result-pop { 0% { transform: scale(.55) rotate(-3deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+  /* キャラと対象物の対面レイアウト */
+  .stage-row { display: flex; align-items: flex-end; justify-content: center; gap: 18px; width: 100%; }
+  /* ドット絵スプライト：「窓＋帯画像を transform でずらす」方式（paint不要で軽い） */
+  .char-win { width: 96px; height: 96px; overflow: hidden; flex: none; pointer-events: none; }
+  .char-strip { display: block; width: 384px; height: 96px; max-width: none; image-rendering: pixelated; }
+  .tgt-win { width: 128px; height: 96px; overflow: hidden; flex: none; pointer-events: none; }
+  .tgt-strip { display: block; width: 256px; height: 96px; max-width: none; image-rendering: pixelated; }
+  .bob { animation: bob-anim .6s ease-in-out infinite alternate; }
+  @keyframes bob-anim { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+  /* ヒットストップ：吹く瞬間に全アニメーションを一瞬止める */
+  .hitstop .bob, .hitstop .char-strip, .hitstop .tgt-strip { animation-play-state: paused; }
+
+  .tap-count { font-size: 4.2rem; font-weight: 800; line-height: 1; color: #fff; }
+  .tap-count .unit { font-size: 1.1rem; color: var(--cp-muted); }
+  /* 息ゲージ・残り時間バーは transform: scaleX のみで伸縮（コンポジットのみで安い） */
+  .meter { width: 100%; max-width: 420px; height: 14px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .meter > div { height: 100%; width: 100%; border-radius: 999px; background: #38bdf8; transform-origin: left center; transform: scaleX(0); }
+  .meter.hot > div { background: #ffb020; }
+  .time-bar { width: 100%; max-width: 420px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .time-bar > div { height: 100%; width: 100%; border-radius: 999px; background: #ff5d8f; transform-origin: left center; transform: scaleX(1); }
+  .time-left { font-size: 1rem; font-weight: 800; color: #ffb020; min-height: 1.4em; }
+  .stage-label { font-weight: 800; font-size: 1.02rem; color: #7dd3fc; min-height: 1.5em; }
+  .stage-label.max { color: #ffd94d; }
 
   /* 画面フラッシュ（opacityのみ＝安い） */
   #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 60; }
   #flash.on { animation: flash-anim .25s ease-out; }
-  @keyframes flash-anim { 0% { opacity: .5; } 100% { opacity: 0; } }
-  /* 祝祭演出：紙吹雪Canvasの代わりに、ロケット発射＋星スプライトの短い演出（要素2個だけ） */
-  #celebrate { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); z-index: 61; pointer-events: none; display: none; text-align: center; }
-  #celebrate .cel-star { width: 72px; height: 72px; margin: 0 auto; background-image: url("assets/img/star-sheet.png"); background-size: 288px 72px; image-rendering: pixelated; animation: cel-star .45s steps(4) infinite; }
-  @keyframes cel-star { from { background-position: 0 0; } to { background-position: -288px 0; } }
+  @keyframes flash-anim { 0% { opacity: .45; } 100% { opacity: 0; } }
 
   /* 結果カード（スクショ前提で見栄えよく／発光は使わず色と大きさで） */
   .result-card {
@@ -116,15 +83,13 @@
     border: 2px solid var(--cp-accent); border-radius: 20px;
     padding: 28px 20px; text-align: center; margin: 14px 0;
   }
-  .result-emoji { font-size: 3.8rem; }
-  .result-title { font-size: 1.55rem; font-weight: 800; margin: 6px 0 2px; }
-  .result-score { font-size: 3.4rem; font-weight: 800; color: var(--cp-accent); line-height: 1.2; }
-  .result-score .unit { font-size: 1.1rem; }
+  .result-tgt { margin: 0 auto 6px; }
+  .result-emoji { font-size: 3.4rem; }
+  .result-stage-name { font-size: 1.5rem; font-weight: 800; margin: 4px 0 2px; }
+  .result-title { font-size: 1.1rem; font-weight: 800; color: var(--cp-accent); margin: 2px 0; }
+  .result-score { font-size: 3.2rem; font-weight: 800; color: var(--cp-text); line-height: 1.2; }
+  .result-score .unit { font-size: 1.05rem; color: var(--cp-muted); }
   .result-comment { margin: 10px 0 4px; }
-  .result-mission { font-weight: 800; font-size: 1.05rem; margin: 8px 0 0; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.08); display: inline-block; }
-  .result-mission.great { color: #141b31; background: #ffd94d; border: 1px solid #ffd94d; font-size: 1.15rem; }
-  .result-mission.achieved { color: #22e6a8; border: 1px solid #22e6a8; }
-  .result-mission.missed { color: #ffb020; border: 1px solid rgba(255,176,32,.6); }
   .result-best { color: var(--cp-muted); font-size: .92rem; }
   .result-best .new-record { color: var(--cp-accent); font-weight: 800; }
   .result-brand { color: var(--cp-muted); font-size: .78rem; margin-top: 14px; }
@@ -135,77 +100,50 @@
 </head>
 <body>
 <div class="cp-wrap">
-  <p><a class="cp-back" href="https://shimokei.github.io/content-platform/">← あそびば トップへ</a></p>
 
-  <!-- モード選択 -->
-  <section id="screen-home">
+  <!-- メイン画面（起動したらすぐ遊べる） -->
+  <section id="screen-main">
     <div class="cp-card">
       <span class="cp-tag">ゲーム</span>
-      <h2>反応速度＆10秒連打テスト</h2>
-      <p>サクッと測れる2つのスコアアタック。あなたの反射神経と連打力に「称号」が付きます。結果カードをスクショしてシェアしよう。</p>
-      <p class="cp-meta">所要時間：1プレイ約10〜20秒 ／ スマホのタップだけでOK</p>
-      <img class="hero-img" src="assets/img/hero-pixel.png" alt="ドット絵のロケットと宇宙飛行士" loading="lazy">
+      <h2>一息ブロウ</h2>
+      <p>連打で息を溜めて、一気に吐く。それだけのゲームです。溜めた息が強いほど、とんでもないものが吹き飛びます。最初は上司のかつらから。</p>
+      <p class="cp-meta">遊び方：8秒間タップ連打で息を溜める → タップで一気に吐く ／ スマホのタップだけでOK</p>
+      <img class="hero-img" src="assets/img/hero.png" alt="ドット絵：息を溜める人と、かつら">
+      <p class="best-label" id="best-label">ベスト記録：まだありません</p>
+      <p><button class="cp-btn secondary" id="btn-sound" type="button">🔊 効果音 ON</button></p>
     </div>
-    <div class="mode-grid">
-      <button class="mode-btn" id="btn-mode-reaction" type="button">
-        <span class="mode-name">⚡ 反応速度テスト</span>
-        <span class="mode-desc">🚀 タップして宇宙船を救おう！緑になったら0.25秒以内にタップで成功、0.20秒以内で大成功。</span>
-        <span class="mode-best" id="best-reaction-label">ベスト記録：まだありません</span>
-      </button>
-      <button class="mode-btn" id="btn-mode-tap" type="button">
-        <span class="mode-name">👆 10秒連打テスト</span>
-        <span class="mode-desc">🚀 連打してロケットを発射させよう！50回以上で成功、70回以上で大成功。</span>
-        <span class="mode-best" id="best-tap-label">ベスト記録：まだありません</span>
-      </button>
-    </div>
-    <p><button class="cp-btn secondary" id="btn-sound" type="button">🔊 効果音 ON</button></p>
-  </section>
-
-  <!-- 反応速度：プレイ画面 -->
-  <section id="screen-reaction" class="hidden">
     <div class="cp-card">
-      <div class="play-area" id="reaction-area">
-        <div class="sprite sprite-rocket small hidden" id="reaction-rocket"></div>
-        <div class="big" id="reaction-big">タップでスタート</div>
-        <div class="sub" id="reaction-sub">🚀 宇宙船がピンチ！緑になったら0.25秒以内にタップして救おう（0.20秒以内で大成功）。早すぎるとフライングです</div>
+      <div class="play-area" id="play-area">
+        <div class="stage-row">
+          <div class="char-win"><img class="char-strip" id="char-strip" src="assets/img/char-sheet.png" alt="ドット絵のキャラクター"></div>
+          <div class="tgt-win"><img class="tgt-strip bob" id="tgt-strip" src="assets/img/tgt-wig.png" alt="ドット絵の対象物"></div>
+        </div>
+        <div class="big" id="play-big">タップで連打スタート！</div>
+        <div class="tap-count hidden" id="tap-count">0<span class="unit"> 回</span></div>
+        <div class="meter" id="breath-meter"><div id="breath-fill"></div></div>
+        <div class="stage-label" id="stage-label">今の息なら：かつらが揺れるだけ…</div>
+        <div class="time-left" id="time-left"></div>
+        <div class="time-bar"><div id="time-fill"></div></div>
+        <div class="sub" id="play-sub">8秒間、画面を連打して息を溜めよう。溜めた分だけ、吹き飛ばせるものが大きくなります</div>
       </div>
-      <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-reaction-back" type="button">モード選択に戻る</button></p>
-    </div>
-  </section>
-
-  <!-- 10秒連打：プレイ画面 -->
-  <section id="screen-tap" class="hidden">
-    <div class="cp-card">
-      <div class="play-area" id="tap-area">
-        <div class="sprite sprite-rocket hidden" id="tap-rocket"></div>
-        <div class="big" id="tap-big">タップでスタート</div>
-        <div class="tap-count hidden" id="tap-count">0</div>
-        <div class="tap-combo hidden" id="tap-combo"></div>
-        <div class="time-left hidden" id="tap-time"></div>
-        <div class="time-bar hidden" id="tap-bar-wrap"><div id="tap-bar"></div></div>
-        <div class="sub" id="tap-sub">🚀 連打してロケットを発射させよう！50回以上で発射成功、70回以上で大成功</div>
-        <div class="burst" id="tap-burst"></div>
-      </div>
-      <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-tap-back" type="button">モード選択に戻る</button></p>
     </div>
   </section>
 
   <!-- 結果画面 -->
   <section id="screen-result" class="hidden">
     <div class="result-card">
-      <img class="result-img" id="r-img" src="assets/img/astro-pixel.png" alt="ドット絵の宇宙飛行士">
+      <div class="tgt-win result-tgt"><img class="tgt-strip" id="r-tgt-strip" src="assets/img/tgt-wig.png" alt="ドット絵の対象物"></div>
       <div class="result-emoji" id="r-emoji"></div>
+      <div class="result-stage-name" id="r-stage-name"></div>
       <div class="result-title" id="r-title"></div>
       <div class="result-score" id="r-score"></div>
-      <p class="result-mission" id="r-mission"></p>
       <p class="result-comment" id="r-comment"></p>
       <p class="result-best" id="r-best"></p>
-      <div class="result-brand">反応速度＆10秒連打テスト | あそびば</div>
+      <div class="result-brand">一息ブロウ | あそびば</div>
     </div>
     <div class="result-actions">
       <button class="cp-btn" id="btn-copy" type="button">結果をコピーしてシェア</button>
       <button class="cp-btn secondary" id="btn-retry" type="button">もう一度プレイ</button>
-      <button class="cp-btn secondary" id="btn-home" type="button">モード選択に戻る</button>
     </div>
     <p id="copy-msg"></p>
   </section>
@@ -213,56 +151,195 @@
   <footer class="cp-footer">あそびば</footer>
 </div>
 <div id="flash"></div>
-<div id="celebrate"><div class="sprite sprite-rocket" id="cel-rocket"></div><div class="cel-star"></div></div>
 
 <script>
 (function () {
   "use strict";
 
-  var LS_REACTION = "rtl_best_reaction_ms";
-  var LS_TAP = "rtl_best_tap_count";
+  var LS_BEST = "blow_best_v1";
   var LS_SOUND = "rtl_sound_on";
+  var PLAY_MS = 8000;
+  var GAUGE_MAX = 100; // ゲージが満タンになる連打数
 
-  /* ---------- 効果音（WebAudio合成・軽量） ---------- */
+  /* ---------- 段階表（連打数＝溜めた息の量で到達段階が上がる） ---------- */
+  var STAGES = [
+    { min: 0,   img: "tgt-wig",    emoji: "🍃", title: "そよ風の人",
+      resultName: "かつらは、揺れただけ",
+      line: "かつらは、ほんの少しだけ揺れた。上司は気づいていない。" },
+    { min: 12,  img: "tgt-wig",    emoji: "💨", title: "かつらハンター",
+      resultName: "上司のかつらを吹き飛ばした！",
+      line: "かつらは、きれいに舞い上がった。本人はまだ気づいていない。" },
+    { min: 24,  img: "tgt-papers", emoji: "📄", title: "書類クラッシャー",
+      resultName: "書類の山を吹き飛ばした！",
+      line: "書類は蝶のように舞った。締め切りも一緒に飛んでいった気がする。" },
+    { min: 36,  img: "tgt-laptop", emoji: "💻", title: "IT機器の天敵",
+      resultName: "ノートパソコンを吹き飛ばした！",
+      line: "ノートパソコンは華麗に宙を舞った。データは無事だった（はず）。" },
+    { min: 48,  img: "tgt-window", emoji: "🪟", title: "ガラスブレイカー",
+      resultName: "窓ガラスを吹き割った！",
+      line: "窓ガラスは気持ちよく割れた。外の風が、とても爽やかだった。" },
+    { min: 60,  img: "tgt-door",   emoji: "🚪", title: "ドアバスター",
+      resultName: "重いドアを吹き飛ばした！",
+      line: "重いドアは、蝶番ごと持っていかれた。開け閉めの手間が省けた。" },
+    { min: 72,  img: "tgt-safe",   emoji: "🔓", title: "金庫開けの達人（物理）",
+      resultName: "金庫の扉を吹き飛ばした！",
+      line: "金庫の扉が開いた。いや、吹き飛んだ。中身には触れていない。" },
+    { min: 86,  img: "tgt-car",    emoji: "🚗", title: "車両担当の悪夢",
+      resultName: "社用車を吹き飛ばした！",
+      line: "社用車は、駐車場の向こう側まで転がっていった。始末書も一緒に飛んだ。" },
+    { min: 100, img: "tgt-sign",   emoji: "🏢", title: "伝説の肺活量",
+      resultName: "会社の看板を吹き飛ばした！",
+      line: "会社の看板が飛んだ。もはや災害である。だが、空は青かった。" }
+  ];
+  function stageFor(count) {
+    var s = STAGES[0];
+    for (var i = 0; i < STAGES.length; i++) { if (count >= STAGES[i].min) { s = STAGES[i]; } }
+    return s;
+  }
+  function stageIndex(count) {
+    var idx = 0;
+    for (var i = 0; i < STAGES.length; i++) { if (count >= STAGES[i].min) { idx = i; } }
+    return idx;
+  }
+
+  /* ---------- 効果音（第2次性能改善：WebAudioバッファ再生が本命） ---------- */
   var soundOn = (function () { try { return localStorage.getItem(LS_SOUND) !== "0"; } catch (e) { return true; } })();
   var audioCtx = null;
+  function ensureAudioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = audioCtx || new AC();
+    if (audioCtx.state === "suspended" && audioCtx.resume) { audioCtx.resume(); }
+    return audioCtx;
+  }
   function beep(freq, dur) {
     if (!soundOn) return;
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = audioCtx || new AC();
-      if (audioCtx.resume) { audioCtx.resume(); }
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      var ctx = ensureAudioCtx();
+      if (!ctx) return;
+      var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "square";
       o.frequency.value = freq;
-      g.gain.setValueAtTime(0.045, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(0.045, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + dur);
     } catch (e) { /* 音が出なくても続行 */ }
   }
-  /* パリパリ音：生成した実音源ファイル（4バリエーション）をランダム再生。
-     intensity で音量と再生速度が上がる。読み込み失敗時は下のWebAudio合成にフォールバック */
+  /* タップ音：実音源ファイルを事前にデコードしてバッファ再生する。
+     同時発音は最大3つ、45ms未満の間隔は間引く（節目は force で必ず鳴らす）。
+     ※従来の「HTMLAudioElementをタップごとに再生」は連打時の負荷主因だったため廃止 */
   var crackleFiles = ["assets/sounds/crackle1.mp3", "assets/sounds/crackle2.mp3", "assets/sounds/crackle3.mp3", "assets/sounds/crackle4.mp3"];
-  var cracklePool = [];
-  try {
-    crackleFiles.forEach(function (src) {
-      var a = new Audio(); a.src = src; a.preload = "auto"; cracklePool.push(a);
+  var crackleBuffers = [];
+  var crackleReady = false;
+  var crackleLoading = false;
+  var activeCrackleVoices = 0;
+  var lastCrackleAt = 0;
+  var MAX_CRACKLE_VOICES = 3;
+  var CRACKLE_MIN_GAP = 45;
+  function loadCrackleBuffers() {
+    if (crackleReady || crackleLoading) return;
+    var ctx = ensureAudioCtx();
+    if (!ctx || !window.fetch) return;
+    crackleLoading = true;
+    var done = 0;
+    crackleFiles.forEach(function (src, i) {
+      fetch(src)
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (ab) { return ctx.decodeAudioData(ab); })
+        .then(function (buf) { crackleBuffers[i] = buf; })
+        .catch(function () { /* 読めないファイルは無音で続行 */ })
+        .then(function () {
+          done++;
+          if (done === crackleFiles.length) {
+            crackleReady = crackleBuffers.some(function (b) { return !!b; });
+          }
+        });
     });
-  } catch (e) { cracklePool = []; }
-  function playCrackleFile(intensity) {
-    if (!cracklePool.length) return false;
+  }
+  document.addEventListener("pointerdown", function () { loadCrackleBuffers(); }, { once: true });
+  function playCrackleBuffer(intensity, force) {
+    if (!crackleReady || !audioCtx) return false;
     try {
-      var a = cracklePool[Math.floor(Math.random() * cracklePool.length)];
-      if (!a.paused && a.currentTime > 0) { a = a.cloneNode(); }
-      a.playbackRate = 0.92 + Math.random() * 0.16 + intensity * 0.18;
-      a.volume = Math.min(1, 0.55 + intensity * 0.45);
-      a.currentTime = 0;
-      var p = a.play();
-      if (p && p.catch) { p.catch(function () {}); }
+      var now = performance.now();
+      if (!force && now - lastCrackleAt < CRACKLE_MIN_GAP) { return true; } // 間引き
+      if (activeCrackleVoices >= MAX_CRACKLE_VOICES) { return true; } // 同時発音の上限
+      var buf = null;
+      for (var tries = 0; tries < crackleBuffers.length && !buf; tries++) {
+        buf = crackleBuffers[Math.floor(Math.random() * crackleBuffers.length)] || null;
+      }
+      if (!buf) { return false; }
+      lastCrackleAt = now;
+      activeCrackleVoices++;
+      var src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.92 + Math.random() * 0.16 + intensity * 0.18;
+      var g = audioCtx.createGain();
+      g.gain.value = Math.min(1, 0.55 + intensity * 0.45);
+      src.connect(g); g.connect(audioCtx.destination);
+      src.onended = function () { activeCrackleVoices = Math.max(0, activeCrackleVoices - 1); };
+      src.start();
       return true;
     } catch (e) { return false; }
+  }
+  function crackle(intensity, force) {
+    if (!soundOn) return;
+    loadCrackleBuffers();
+    if (playCrackleBuffer(intensity, force)) return;
+    // バッファ未準備時のフォールバック：WebAudio合成
+    try {
+      var ctx = ensureAudioCtx();
+      if (!ctx) return;
+      var t0 = ctx.currentTime;
+      [0, 0.028].forEach(function (offset, idx) {
+        var dur = idx === 0 ? 0.055 : 0.04;
+        var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+        var d = buffer.getChannelData(0);
+        for (var i = 0; i < len; i++) { d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4); }
+        var src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = 0.9 + Math.random() * 0.35 + intensity * 0.25;
+        var f = ctx.createBiquadFilter();
+        f.type = "bandpass";
+        f.frequency.value = 1700 + Math.random() * 1300 + intensity * 900 - idx * 350;
+        f.Q.value = 0.8;
+        var g = ctx.createGain();
+        var vol = (idx === 0 ? 0.16 : 0.10) + intensity * 0.08;
+        g.gain.setValueAtTime(vol, t0 + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + offset + dur);
+        src.connect(f); f.connect(g); g.connect(ctx.destination);
+        src.start(t0 + offset);
+      });
+    } catch (e) { /* 音が出なくても続行 */ }
+  }
+  /* 吐く音：一気に吐く「ふーっ」というノイズのうなり（ワンショット合成） */
+  function blowSound(power) {
+    if (!soundOn) return;
+    try {
+      var ctx = ensureAudioCtx();
+      if (!ctx) return;
+      var dur = 0.45 + power * 0.35;
+      var len = Math.floor(ctx.sampleRate * dur);
+      var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      var d = buffer.getChannelData(0);
+      for (var i = 0; i < len; i++) { d[i] = Math.random() * 2 - 1; }
+      var src = ctx.createBufferSource();
+      src.buffer = buffer;
+      var f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 0.7;
+      var t0 = ctx.currentTime;
+      f.frequency.setValueAtTime(500, t0);
+      f.frequency.exponentialRampToValueAtTime(1600 + power * 1200, t0 + dur * 0.5);
+      f.frequency.exponentialRampToValueAtTime(300, t0 + dur);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.28 + power * 0.2, t0 + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(ctx.destination);
+      src.start();
+    } catch (e) { /* 音が出なくても続行 */ }
   }
   var fanfareAudio = null;
   try { fanfareAudio = new Audio(); fanfareAudio.src = "assets/sounds/fanfare.mp3"; fanfareAudio.preload = "auto"; } catch (e) { fanfareAudio = null; }
@@ -278,53 +355,23 @@
     } catch (e) {}
     beep(880, 0.09); setTimeout(function () { beep(1320, 0.12); }, 110);
   }
-  function crackle(intensity) {
-    if (!soundOn) return;
-    if (playCrackleFile(intensity)) return;
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = audioCtx || new AC();
-      if (audioCtx.resume) { audioCtx.resume(); }
-      var t0 = audioCtx.currentTime;
-      [0, 0.028].forEach(function (offset, idx) {
-        var dur = idx === 0 ? 0.055 : 0.04;
-        var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
-        var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-        var d = buffer.getChannelData(0);
-        for (var i = 0; i < len; i++) {
-          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-        }
-        var src = audioCtx.createBufferSource();
-        src.buffer = buffer;
-        src.playbackRate.value = 0.9 + Math.random() * 0.35 + intensity * 0.25;
-        var f = audioCtx.createBiquadFilter();
-        f.type = "bandpass";
-        f.frequency.value = 1700 + Math.random() * 1300 + intensity * 900 - idx * 350;
-        f.Q.value = 0.8;
-        var g = audioCtx.createGain();
-        var vol = (idx === 0 ? 0.16 : 0.10) + intensity * 0.08;
-        g.gain.setValueAtTime(vol, t0 + offset);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + offset + dur);
-        src.connect(f); f.connect(g); g.connect(audioCtx.destination);
-        src.start(t0 + offset);
-      });
-    } catch (e) { /* 音が出なくても続行 */ }
-  }
   function vibrate(pattern) {
     try { if (navigator.vibrate) { navigator.vibrate(pattern); } } catch (e) {}
   }
 
-  /* ---------- 軽い演出（WAAPIの transform/opacity のみ・DOM生成なし） ---------- */
-  function anim(el, keyframes, dur) {
-    try { if (el && el.animate) { el.animate(keyframes, { duration: dur, easing: "ease-out" }); } } catch (e) {}
-  }
-  function shakeEl(el) {
-    anim(el, [
-      { transform: "translate(0,0)" }, { transform: "translate(-6px,2px)" },
-      { transform: "translate(5px,-3px)" }, { transform: "translate(-3px,-1px)" },
-      { transform: "translate(0,0)" }
-    ], 260);
+  /* ---------- 軽い演出（WAAPIは要素ごとに直近を cancel してから再実行） ---------- */
+  var runningAnims = (typeof WeakMap === "function") ? new WeakMap() : null;
+  function anim(el, keyframes, dur, easing) {
+    try {
+      if (!el || !el.animate) { return null; }
+      if (runningAnims) {
+        var prev = runningAnims.get(el);
+        if (prev) { try { prev.cancel(); } catch (e) {} }
+      }
+      var a = el.animate(keyframes, { duration: dur, easing: easing || "ease-out" });
+      if (runningAnims) { runningAnims.set(el, a); }
+      return a;
+    } catch (e) { return null; }
   }
   function flashScreen() {
     try {
@@ -332,22 +379,7 @@
       f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
     } catch (e) {}
   }
-  /* 祝祭：紙吹雪Canvasの代わり。ロケットが transform で打ち上がり、星スプライトが steps で瞬く（要素2個・約1.3秒） */
-  var celEl = document.getElementById("celebrate");
-  var celRocket = document.getElementById("cel-rocket");
-  var celTimer = null;
-  function celebrateFx(big) {
-    try {
-      celEl.style.display = "block";
-      anim(celRocket, [
-        { transform: "translateY(30px)" },
-        { transform: "translateY(" + (big ? -190 : -110) + "px)" }
-      ], big ? 1100 : 800);
-      anim(celEl, [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], big ? 1300 : 950);
-      if (celTimer !== null) { clearTimeout(celTimer); }
-      celTimer = setTimeout(function () { celEl.style.display = "none"; celTimer = null; }, big ? 1320 : 970);
-    } catch (e) {}
-  }
+
   var soundBtn = document.getElementById("btn-sound");
   function refreshSoundBtn() { soundBtn.textContent = soundOn ? "🔊 効果音 ON" : "🔇 効果音 OFF"; }
   soundBtn.addEventListener("click", function () {
@@ -358,20 +390,30 @@
   });
   refreshSoundBtn();
 
-  function loadBest(key) {
+  /* ---------- ベスト記録（到達段階→連打数の順で比較） ---------- */
+  function loadBest() {
     try {
-      var v = localStorage.getItem(key);
-      return v === null ? null : Number(v);
+      var v = localStorage.getItem(LS_BEST);
+      if (!v) return null;
+      var o = JSON.parse(v);
+      if (typeof o.stage !== "number" || typeof o.count !== "number") return null;
+      return o;
     } catch (e) { return null; }
   }
-  function saveBest(key, value) {
-    try { localStorage.setItem(key, String(value)); } catch (e) { /* 保存できなくても続行 */ }
+  function saveBest(o) {
+    try { localStorage.setItem(LS_BEST, JSON.stringify(o)); } catch (e) { /* 保存できなくても続行 */ }
+  }
+  function bestLabelText(b) {
+    if (!b) return "ベスト記録：まだありません";
+    return "ベスト記録：Lv." + b.stage + "「" + STAGES[b.stage].title + "」（連打" + b.count + "回）";
+  }
+  function refreshBestLabel() {
+    document.getElementById("best-label").textContent = bestLabelText(loadBest());
   }
 
+  /* ---------- 画面 ---------- */
   var screens = {
-    home: document.getElementById("screen-home"),
-    reaction: document.getElementById("screen-reaction"),
-    tap: document.getElementById("screen-tap"),
+    main: document.getElementById("screen-main"),
     result: document.getElementById("screen-result")
   };
   function show(name) {
@@ -380,339 +422,209 @@
     window.scrollTo(0, 0);
   }
 
-  function refreshBestLabels() {
-    var br = loadBest(LS_REACTION);
-    var bt = loadBest(LS_TAP);
-    document.getElementById("best-reaction-label").textContent =
-      br === null ? "ベスト記録：まだありません" : "ベスト記録：" + br + " ms";
-    document.getElementById("best-tap-label").textContent =
-      bt === null ? "ベスト記録：まだありません" : "ベスト記録：" + bt + " 回";
+  var playArea = document.getElementById("play-area");
+  var playBig = document.getElementById("play-big");
+  var playSub = document.getElementById("play-sub");
+  var countEl = document.getElementById("tap-count");
+  var breathMeter = document.getElementById("breath-meter");
+  var breathFill = document.getElementById("breath-fill");
+  var stageLabel = document.getElementById("stage-label");
+  var timeLeftEl = document.getElementById("time-left");
+  var timeFill = document.getElementById("time-fill");
+  var charStrip = document.getElementById("char-strip");
+  var tgtStrip = document.getElementById("tgt-strip");
+  var tgtWin = tgtStrip.parentNode;
+
+  function setCharFrame(frame) {
+    charStrip.style.transform = "translateX(" + (-96 * frame) + "px)";
+  }
+  function setTarget(stageIdx, blown) {
+    var st = STAGES[stageIdx];
+    var src = "assets/img/" + st.img + ".png";
+    if (tgtStrip.getAttribute("src") !== src) { tgtStrip.src = src; }
+    tgtStrip.style.transform = "translateX(" + (blown ? -128 : 0) + "px)";
+  }
+  function charFrameFor(count) {
+    if (count >= 48) return 2;
+    if (count >= 12) return 1;
+    return 0;
+  }
+  function stageLabelText(count) {
+    var idx = stageIndex(count);
+    if (idx === 0) return "今の息なら：かつらが揺れるだけ…";
+    return "今の息なら：Lv." + idx + " " + STAGES[idx].resultName.replace(/！$/, "") + "！";
   }
 
-  /* ---------- 結果表示 ---------- */
-  var lastMode = "reaction";
-  var lastShareText = "";
+  /* ---------- ゲーム本体 ---------- */
+  var gState = "ready"; // ready | filling | charged | blowing
+  var gCount = 0;
+  var gEndsAt = 0;
+  var gInterval = null;
+  var gStageIdx = 0;
+  var autoBlowTimer = null;
 
-  function showResult(opts) {
-    lastMode = opts.mode;
-    var rImg = document.getElementById("r-img");
-    if (opts.missionTier === "miss") {
-      rImg.src = "assets/img/hero-pixel.png";
-      rImg.alt = "ドット絵のロケットと宇宙飛行士";
-    } else {
-      rImg.src = "assets/img/astro-pixel.png";
-      rImg.alt = "ドット絵の宇宙飛行士";
+  function resetGame() {
+    if (gInterval !== null) { clearInterval(gInterval); gInterval = null; }
+    if (autoBlowTimer !== null) { clearTimeout(autoBlowTimer); autoBlowTimer = null; }
+    gState = "ready";
+    gCount = 0;
+    gStageIdx = 0;
+    playArea.className = "play-area";
+    setCharFrame(0);
+    setTarget(0, false);
+    tgtWin.style.transform = "";
+    playBig.textContent = "タップで連打スタート！";
+    countEl.classList.add("hidden");
+    countEl.innerHTML = '0<span class="unit"> 回</span>';
+    breathFill.style.transform = "scaleX(0)";
+    breathMeter.classList.remove("hot");
+    stageLabel.textContent = stageLabelText(0);
+    stageLabel.classList.remove("max");
+    timeLeftEl.textContent = "";
+    timeFill.style.transform = "scaleX(1)";
+    playSub.textContent = "8秒間、画面を連打して息を溜めよう。溜めた分だけ、吹き飛ばせるものが大きくなります";
+  }
+
+  function onTapDuringFill() {
+    gCount++;
+    countEl.innerHTML = gCount + '<span class="unit"> 回</span>';
+    breathFill.style.transform = "scaleX(" + Math.min(1, gCount / GAUGE_MAX) + ")";
+    if (gCount >= 60) { breathMeter.classList.add("hot"); }
+    setCharFrame(charFrameFor(gCount));
+    var idx = stageIndex(gCount);
+    if (idx !== gStageIdx) {
+      gStageIdx = idx;
+      setTarget(idx, false);
+      stageLabel.textContent = stageLabelText(gCount);
+      if (idx >= STAGES.length - 1) { stageLabel.classList.add("max"); }
+      anim(stageLabel, [{ transform: "scale(1.25)" }, { transform: "scale(1)" }], 160);
+      beep(520 + idx * 70, 0.06);
+      vibrate(15);
     }
-    document.getElementById("r-emoji").textContent = opts.emoji;
-    document.getElementById("r-title").textContent = "称号「" + opts.title + "」";
-    document.getElementById("r-score").innerHTML = opts.scoreHtml;
-    var missionEl = document.getElementById("r-mission");
-    missionEl.textContent = opts.missionText || "";
-    missionEl.className = "result-mission " + (opts.missionTier === "great" ? "great" : opts.missionTier === "ok" ? "achieved" : "missed");
-    document.getElementById("r-comment").textContent = opts.comment;
+    crackle(Math.min(1, gCount / 60), gCount === 25 || gCount === 50);
+    anim(countEl, [{ transform: "scale(1.18)" }, { transform: "scale(1)" }], 110);
+  }
+
+  function startFill() {
+    gState = "filling";
+    gCount = 0;
+    gStageIdx = 0;
+    gEndsAt = performance.now() + PLAY_MS;
+    countEl.classList.remove("hidden");
+    playBig.textContent = "息を溜めろ！";
+    playSub.textContent = "連打！連打！連打！";
+    onTapDuringFill();
+    gInterval = setInterval(function () {
+      var left = gEndsAt - performance.now();
+      if (left <= 0) {
+        timeLeftEl.textContent = "残り 0.0 秒";
+        timeFill.style.transform = "scaleX(0)";
+        finishFill();
+      } else {
+        timeLeftEl.textContent = "残り " + (left / 1000).toFixed(1) + " 秒";
+        timeFill.style.transform = "scaleX(" + Math.max(0, left / PLAY_MS) + ")";
+      }
+    }, 100); // 残り時間表示は0.1秒単位なので100ms間隔で十分（第2次性能改善）
+  }
+
+  function finishFill() {
+    if (gInterval !== null) { clearInterval(gInterval); gInterval = null; }
+    gState = "charged";
+    setCharFrame(2);
+    playArea.classList.add("charged");
+    playBig.textContent = "タップで一気に吐く！";
+    playSub.textContent = stageLabelText(gCount) + " ── さあ、吐け！";
+    timeLeftEl.textContent = "";
+    beep(740, 0.08);
+    autoBlowTimer = setTimeout(function () { autoBlowTimer = null; blow(); }, 2600);
+  }
+
+  function blow() {
+    if (gState !== "charged") return;
+    if (autoBlowTimer !== null) { clearTimeout(autoBlowTimer); autoBlowTimer = null; }
+    gState = "blowing";
+    var idx = gStageIdx;
+    var power = Math.min(1, gCount / GAUGE_MAX);
+    // ヒットストップ：全アニメーションを一瞬止めてから吐く
+    playArea.classList.add("hitstop");
+    vibrate(idx >= 4 ? [50, 30, 80] : 40);
+    setTimeout(function () {
+      playArea.classList.remove("hitstop");
+      setCharFrame(3);
+      blowSound(power);
+      if (idx === 0) {
+        // かつらが揺れるだけ（情けない）
+        anim(tgtWin, [
+          { transform: "rotate(0deg)" }, { transform: "rotate(-4deg)" },
+          { transform: "rotate(3deg)" }, { transform: "rotate(0deg)" }
+        ], 420);
+      } else {
+        setTarget(idx, true);
+        if (idx >= 4) { flashScreen(); }
+        anim(tgtWin, [
+          { transform: "translateX(0) rotate(0deg)", opacity: 1 },
+          { transform: "translateX(" + (40 + idx * 16) + "px) rotate(" + (10 + idx * 4) + "deg)", opacity: idx >= 6 ? 0.25 : 1 }
+        ], 650);
+      }
+      setTimeout(function () { showResult(idx); }, 900);
+    }, 130);
+  }
+
+  var lastShareText = "";
+  function showResult(idx) {
+    gState = "done";
+    var st = STAGES[idx];
+    var rStrip = document.getElementById("r-tgt-strip");
+    rStrip.src = "assets/img/" + st.img + ".png";
+    rStrip.style.transform = "translateX(" + (idx === 0 ? 0 : -128) + "px)";
+    document.getElementById("r-emoji").textContent = st.emoji;
+    document.getElementById("r-stage-name").textContent = st.resultName;
+    document.getElementById("r-title").textContent = "称号「" + st.title + "」（到達 Lv." + idx + "）";
+    document.getElementById("r-score").innerHTML = gCount + ' <span class="unit">連打</span>';
+    document.getElementById("r-comment").textContent = st.line;
+    var prev = loadBest();
+    var isNew = !prev || idx > prev.stage || (idx === prev.stage && gCount > prev.count);
+    if (isNew) { saveBest({ stage: idx, count: gCount }); }
+    var best = isNew ? { stage: idx, count: gCount } : prev;
     var bestEl = document.getElementById("r-best");
-    if (opts.isNewRecord) {
-      bestEl.innerHTML = '<span class="new-record">🎉 ベスト記録更新！</span> ' + opts.bestText;
+    if (isNew && prev) {
+      bestEl.innerHTML = '<span class="new-record">🎉 ベスト記録更新！</span> ' + bestLabelText(best);
+    } else if (isNew) {
+      bestEl.innerHTML = '<span class="new-record">🎉 初記録！</span> ' + bestLabelText(best);
     } else {
-      bestEl.textContent = opts.bestText;
+      bestEl.textContent = bestLabelText(best);
     }
     document.getElementById("copy-msg").textContent = "";
-    lastShareText = opts.shareText;
+    lastShareText = idx === 0
+      ? "【一息ブロウ】連打" + gCount + "回したのに、かつらは揺れただけ。称号は「そよ風の人」。「" + st.line + "」 #一息ブロウ " + location.href
+      : "【一息ブロウ】連打" + gCount + "回で「" + st.resultName.replace(/！$/, "") + "」！称号は「" + st.title + "」。「" + st.line + "」 #一息ブロウ " + location.href;
     show("result");
-    if (opts.missionTier === "great") { flashScreen(); fanfare(); celebrateFx(true); }
-    else if (opts.missionTier === "ok") { fanfare(); celebrateFx(false); }
-    refreshBestLabels();
+    if (idx >= 3) { fanfare(); }
+    else if (idx >= 1) { beep(880, 0.09); setTimeout(function () { beep(1320, 0.12); }, 110); }
+    refreshBestLabel();
     if (typeof window.cpTrack === "function") {
-      window.cpTrack(opts.mode + "_complete", { score: opts.rawScore });
+      window.cpTrack("blow_complete", { stage: idx, count: gCount });
     }
   }
 
-  /* ---------- 反応速度モード ---------- */
-  var reactionArea = document.getElementById("reaction-area");
-  var reactionBig = document.getElementById("reaction-big");
-  var reactionSub = document.getElementById("reaction-sub");
-  var reactionRocket = document.getElementById("reaction-rocket");
-  var rState = "idle"; // idle | waiting | go
-  var rTimer = null;
-  var rStartAt = 0;
-
-  function reactionReset() {
-    if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
-    rState = "idle";
-    reactionArea.className = "play-area";
-    reactionRocket.classList.add("hidden");
-    reactionRocket.classList.remove("rocket-bob");
-    reactionBig.textContent = "タップでスタート";
-    reactionSub.textContent = "🚀 宇宙船がピンチ！緑になったら0.25秒以内にタップして救おう（0.20秒以内で大成功）。早すぎるとフライングです";
-  }
-
-  function reactionRank(ms) {
-    if (ms < 180) return { emoji: "⚡", title: "稲妻ハンター", comment: "神速の反射神経。人間の平均（目安250ms前後）を大きく上回る速さです。" };
-    if (ms < 220) return { emoji: "🐆", title: "チーター級", comment: "かなりの俊敏さ。スポーツ選手並みの反応スピードです。" };
-    if (ms < 260) return { emoji: "🏃", title: "アスリート級", comment: "平均より速い反応。いい反射神経をしています。" };
-    if (ms < 300) return { emoji: "🙂", title: "しっかり反応タイプ", comment: "平均的な反応速度。もう少しでアスリート級です。" };
-    if (ms < 350) return { emoji: "🐢", title: "のんびり屋", comment: "少しゆっくりめ。画面の変化をもっと凝視してみよう。" };
-    return { emoji: "🦥", title: "スロースターター", comment: "かなりマイペースな反応。眠いときは無理せず、もう一度挑戦！" };
-  }
-
-  reactionArea.addEventListener("pointerdown", function (e) {
+  playArea.addEventListener("pointerdown", function (e) {
     e.preventDefault();
-    if (rState === "idle") {
-      rState = "waiting";
-      reactionArea.className = "play-area waiting";
-      reactionRocket.classList.remove("hidden");
-      reactionBig.textContent = "待て…";
-      reactionSub.textContent = "緑に変わるまでタップしちゃダメ";
-      rTimer = setTimeout(function () {
-        rState = "go";
-        rStartAt = performance.now();
-        reactionArea.className = "play-area go";
-        reactionRocket.classList.add("rocket-bob");
-        reactionBig.textContent = "タップ！";
-        reactionSub.textContent = "今すぐタップ！";
-      }, 1200 + Math.random() * 2800);
-    } else if (rState === "waiting") {
-      // フライング
-      if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
-      rState = "idle";
-      reactionArea.className = "play-area";
-      reactionRocket.classList.add("hidden");
-      reactionRocket.classList.remove("rocket-bob");
-      reactionBig.textContent = "フライング！";
-      reactionSub.textContent = "早すぎました。タップでもう一度スタート";
-    } else if (rState === "go") {
-      var ms = Math.round(performance.now() - rStartAt);
-      rState = "idle";
-      crackle(0.6);
-      shakeEl(reactionArea);
-      if (ms <= 250) { flashScreen(); }
-      vibrate(ms <= 200 ? [40, 30, 80] : 20);
-      var rank = reactionRank(ms);
-      var prevBest = loadBest(LS_REACTION);
-      var isNew = prevBest === null || ms < prevBest;
-      if (isNew) { saveBest(LS_REACTION, ms); }
-      var best = isNew ? ms : prevBest;
-      var bestText = isNew
-        ? "今回の " + ms + " ms が新しいベストです"
-        : "あなたのベストは " + best + " ms（あと " + (ms - best) + " ms 縮めれば更新）";
-      showResult({
-        mode: "reaction",
-        emoji: rank.emoji,
-        title: rank.title,
-        missionTier: ms <= 200 ? "great" : ms <= 250 ? "ok" : "miss",
-        missionText: ms <= 200
-          ? "🏆 大成功！宇宙船を救った！（0.20秒以内クリア）"
-          : ms <= 250
-            ? "🎯 成功！宇宙船を救った（0.25秒以内クリア）"
-            : "💦 あと少し！（0.25秒以内まで あと " + (ms - 250) + " ms）",
-        scoreHtml: ms + ' <span class="unit">ms</span>',
-        comment: rank.comment,
-        isNewRecord: isNew,
-        bestText: bestText,
-        rawScore: ms,
-        shareText: "【反応速度テスト】私の反応速度は " + ms + "ms、称号は「" + rank.title + "」でした！" + (ms <= 200 ? "宇宙船救出ミッション大成功🏆" : ms <= 250 ? "宇宙船救出ミッション成功🎯" : "宇宙船救出ミッションはあと少し") + " #反応速度テスト " + location.href
-      });
+    if (gState === "ready") { startFill(); }
+    else if (gState === "filling") {
+      if (performance.now() < gEndsAt) { onTapDuringFill(); }
     }
+    else if (gState === "charged") { blow(); }
   });
+  playArea.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   /* ---------- ダブルタップ拡大・長押しメニューの抑止 ---------- */
-  // iOS Safari のジェスチャ拡大を止める
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
   document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
 
-  /* ---------- 10秒連打モード ---------- */
-  var tapArea = document.getElementById("tap-area");
-  var tapBarWrap = document.getElementById("tap-bar-wrap");
-  var tapBar = document.getElementById("tap-bar");
-  [reactionArea, tapArea].forEach(function (el) {
-    el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  });
-  var tapBig = document.getElementById("tap-big");
-  var tapCountEl = document.getElementById("tap-count");
-  var tapTimeEl = document.getElementById("tap-time");
-  var tapSub = document.getElementById("tap-sub");
-  var tapRocket = document.getElementById("tap-rocket");
-  var tapBurst = document.getElementById("tap-burst");
-  var tState = "idle"; // idle | running
-  var tCount = 0;
-  var tEndsAt = 0;
-  var tInterval = null;
-  var tCombo = 0;
-  var tLastTapAt = 0;
-  var tapComboEl = document.getElementById("tap-combo");
-
-  /* タップ演出：星スプライト1個を使い回す（DOM生成ゼロ）。
-     background-position を steps(4) で連射的に切り替え＋ transform で拡大 */
-  function burstAt(e) {
-    try {
-      if (!e || typeof e.clientX !== "number") return;
-      var rect = tapArea.getBoundingClientRect ? tapArea.getBoundingClientRect() : { left: 0, top: 0 };
-      tapBurst.style.left = (e.clientX - rect.left - 36) + "px";
-      tapBurst.style.top = (e.clientY - rect.top - 36) + "px";
-      if (tapBurst.animate) {
-        tapBurst.animate([
-          { backgroundPosition: "0px 0px", opacity: 1, transform: "scale(.6)" },
-          { backgroundPosition: "-288px 0px", opacity: 0, transform: "scale(1.3)" }
-        ], { duration: 260, easing: "steps(4)" });
-      }
-    } catch (err) { /* エフェクトが出なくても続行 */ }
-  }
-  function tapFeedback(e) {
-    var nowMs = performance.now();
-    tCombo = (nowMs - tLastTapAt < 350) ? tCombo + 1 : 1;
-    tLastTapAt = nowMs;
-    if (tCombo >= 5) {
-      tapComboEl.textContent = "🔥 " + tCombo + " COMBO";
-      tapComboEl.classList.remove("hidden");
-    }
-    crackle(Math.min(1, tCount / 60));
-    burstAt(e);
-    anim(tapArea, [{ transform: "scale(.985,1.015)" }, { transform: "scale(1,1)" }], 110);
-    anim(tapCountEl, [{ transform: "scale(1.22)" }, { transform: "scale(1)" }], 120);
-    if (tCount === 25) {
-      tapArea.classList.add("stage2");
-      tapRocket.classList.add("fast");
-      anim(tapCountEl, [{ transform: "scale(1)" }, { transform: "scale(1.18)" }], 200);
-      tapCountEl.style.transform = "scale(1.18)";
-      vibrate(20);
-    }
-    if (tCount === 50) {
-      tapArea.classList.add("stage3");
-      tapRocket.classList.remove("fast");
-      tapRocket.classList.add("turbo");
-      tapCountEl.style.transform = "scale(1.42)";
-      vibrate([30, 30, 30]);
-      beep(990, 0.09);
-      shakeEl(tapArea);
-      celebrateFx(false);
-    }
-  }
-
-  function tapReset() {
-    if (tInterval !== null) { clearInterval(tInterval); tInterval = null; }
-    tState = "idle";
-    tCount = 0;
-    tCombo = 0;
-    tLastTapAt = 0;
-    tapComboEl.textContent = "";
-    tapComboEl.classList.add("hidden");
-    tapArea.className = "play-area";
-    tapRocket.classList.add("hidden");
-    tapRocket.classList.remove("fast", "turbo");
-    tapCountEl.style.transform = "";
-    tapBig.textContent = "タップでスタート";
-    tapBig.classList.remove("hidden");
-    tapCountEl.classList.add("hidden");
-    tapTimeEl.classList.add("hidden");
-    tapBarWrap.classList.add("hidden");
-    tapBarWrap.classList.remove("pulse");
-    tapBar.style.transform = "scaleX(1)";
-    tapSub.textContent = "🚀 連打してロケットを発射させよう！50回以上で発射成功、70回以上で大成功";
-  }
-
-  function tapRank(count) {
-    if (count >= 70) return { emoji: "🔥", title: "連打の達人", comment: "毎秒7回超えの連打。指の速さは本物です。" };
-    if (count >= 55) return { emoji: "🚀", title: "高速タッパー", comment: "かなりの連打力。達人まであと少し。" };
-    if (count >= 40) return { emoji: "💪", title: "なかなかの連打力", comment: "平均以上の連打スピード。リズムを掴めばまだ伸びます。" };
-    if (count >= 25) return { emoji: "👆", title: "平均的タッパー", comment: "標準的な連打力。一定のリズムで叩くのがコツです。" };
-    return { emoji: "🐌", title: "ゆっくりタッパー", comment: "マイペースな連打。指1本より2本交互も試してみよう。" };
-  }
-
-  function tapFinish() {
-    if (tInterval !== null) { clearInterval(tInterval); tInterval = null; }
-    tState = "idle";
-    var count = tCount;
-    if (count >= 70) { vibrate([60, 40, 60, 40, 140]); }
-    else if (count >= 50) { vibrate(70); }
-    else { beep(440, 0.08); }
-    var rank = tapRank(count);
-    var prevBest = loadBest(LS_TAP);
-    var isNew = prevBest === null || count > prevBest;
-    if (isNew) { saveBest(LS_TAP, count); }
-    var best = isNew ? count : prevBest;
-    var bestText = isNew
-      ? "今回の " + count + " 回が新しいベストです"
-      : "あなたのベストは " + best + " 回（あと " + (best - count + 1) + " 回で更新）";
-    showResult({
-      mode: "tap",
-      emoji: rank.emoji,
-      title: rank.title,
-      missionTier: count >= 70 ? "great" : count >= 50 ? "ok" : "miss",
-      missionText: count >= 70
-        ? "🏆 大成功！ロケットは大気圏を突破した！（70回以上）"
-        : count >= 50
-          ? "🎯 成功！ロケット発射成功！（50回達成）"
-          : "💦 あと少し！（発射まで あと " + (50 - count) + " 回）",
-      scoreHtml: count + ' <span class="unit">回 / 10秒</span>',
-      comment: rank.comment,
-      isNewRecord: isNew,
-      bestText: bestText,
-      rawScore: count,
-      shareText: "【10秒連打テスト】私は10秒で " + count + " 回タップ、称号は「" + rank.title + "」でした！" + (count >= 70 ? "ロケット発射ミッション大成功🏆" : count >= 50 ? "ロケット発射ミッション成功🎯" : "ロケット発射まであと " + (50 - count) + " 回") + " #10秒連打 " + location.href
-    });
-  }
-
-  tapArea.addEventListener("pointerdown", function (e) {
-    e.preventDefault();
-    if (tState === "idle") {
-      tState = "running";
-      tCount = 1;
-      tEndsAt = performance.now() + 10000;
-      tapArea.className = "play-area running";
-      tapRocket.classList.remove("hidden");
-      tapBig.classList.add("hidden");
-      tapCountEl.classList.remove("hidden");
-      tapTimeEl.classList.remove("hidden");
-      tapBarWrap.classList.remove("hidden");
-      tapBar.style.transform = "scaleX(1)";
-      tapCountEl.textContent = "1";
-      tapTimeEl.textContent = "残り 10.0 秒";
-      tapSub.textContent = "叩け！叩け！叩け！";
-      tapFeedback(e);
-      tInterval = setInterval(function () {
-        var left = tEndsAt - performance.now();
-        if (left <= 0) {
-          tapTimeEl.textContent = "残り 0.0 秒";
-          tapBar.style.transform = "scaleX(0)";
-          tapFinish();
-        } else {
-          tapTimeEl.textContent = "残り " + (left / 1000).toFixed(1) + " 秒";
-          tapBar.style.transform = "scaleX(" + Math.max(0, left / 10000) + ")";
-          if (left < 3000) { tapBarWrap.classList.add("pulse"); }
-        }
-      }, 50);
-    } else if (tState === "running") {
-      if (performance.now() < tEndsAt) {
-        tCount++;
-        tapCountEl.textContent = String(tCount);
-        tapFeedback(e);
-      }
-    }
-  });
-
-  /* ---------- 画面遷移 ---------- */
-  document.getElementById("btn-mode-reaction").addEventListener("click", function () {
-    reactionReset();
-    show("reaction");
-  });
-  document.getElementById("btn-mode-tap").addEventListener("click", function () {
-    tapReset();
-    show("tap");
-  });
-  document.getElementById("btn-reaction-back").addEventListener("click", function () {
-    reactionReset();
-    show("home");
-  });
-  document.getElementById("btn-tap-back").addEventListener("click", function () {
-    tapReset();
-    show("home");
-  });
   document.getElementById("btn-retry").addEventListener("click", function () {
-    if (lastMode === "reaction") { reactionReset(); show("reaction"); }
-    else { tapReset(); show("tap"); }
+    resetGame();
+    show("main");
   });
-  document.getElementById("btn-home").addEventListener("click", function () { show("home"); });
-
   document.getElementById("btn-copy").addEventListener("click", function () {
     var msg = document.getElementById("copy-msg");
     function done() { msg.textContent = "コピーしました。SNSに貼ってシェアできます。"; }
@@ -730,7 +642,8 @@
     } else { fallback(); }
   });
 
-  refreshBestLabels();
+  resetGame();
+  refreshBestLabel();
 })();
 </script>
 </body>
