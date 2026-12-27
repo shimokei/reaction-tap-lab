@@ -1,0 +1,44 @@
+name: Deploy to GitHub Pages
+
+# push したら: 簡易チェック → GitHub Pages へ自動デプロイ
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch: # 手動実行も可
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# デプロイの同時実行を防ぐ（進行中のデプロイはキャンセルしない）
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: 簡易チェック
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: トップページの存在確認
+        run: test -f index.html
+
+  deploy:
+    name: GitHub Pages へデプロイ
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: サイト一式をアーティファクト化
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # リポジトリ全体を公開対象にする（.github は自動で除外される）
+          path: "."
+      - id: deployment
+        uses: actions/deploy-pages@v4

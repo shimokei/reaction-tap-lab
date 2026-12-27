@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>反応速度＆10秒連打テスト | あそびば</title>
+<meta name="description" content="あなたの反応速度は何ミリ秒？合図にタップする反応速度テストと、10秒で何回タップできるか競う連打テスト。称号付き結果カードでシェアしよう。">
+<meta property="og:title" content="反応速度＆10秒連打テスト | あそびば">
+<meta property="og:description" content="反応速度（ms）と10秒連打回数を計測。あなたの称号は…？">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/common.css">
+<script src="assets/analytics.js"></script>
+<style>
+  .mode-grid { display: grid; gap: 12px; }
+  .mode-btn {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    background: var(--cp-surface); color: var(--cp-text);
+    border: 1px solid var(--cp-border); border-radius: var(--cp-radius);
+    padding: 16px; font-size: 1rem;
+  }
+  .mode-btn:hover, .mode-btn:active { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
+  .mode-btn .mode-name { font-weight: 800; font-size: 1.1rem; display: block; }
+  .mode-btn .mode-desc { color: var(--cp-muted); font-size: .88rem; display: block; margin-top: 2px; }
+  .mode-btn .mode-best { color: var(--cp-accent); font-size: .88rem; font-weight: 700; display: block; margin-top: 6px; }
+
+  .play-area {
+    border-radius: var(--cp-radius); padding: 40px 16px; text-align: center;
+    cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; border: 1px solid var(--cp-border);
+    background: var(--cp-surface); color: var(--cp-text); min-height: 220px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px;
+  }
+  .play-area .big { font-size: 1.6rem; font-weight: 800; }
+  .play-area .sub { color: var(--cp-muted); font-size: .92rem; }
+  .play-area.waiting { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .play-area.waiting .sub { color: #ffd9d3; }
+  .play-area.go { background: #1e9e57; border-color: #1e9e57; color: #fff; }
+  .play-area.go .sub { color: #d2f2df; }
+  .play-area.running { background: var(--cp-accent-soft); border-color: var(--cp-accent); }
+  .tap-count { font-size: 3.2rem; font-weight: 800; line-height: 1; }
+  .time-left { font-size: 1.05rem; font-weight: 700; color: var(--cp-accent); }
+
+  /* 結果カード（スクショ前提で見栄えよく） */
+  .result-card {
+    background: linear-gradient(135deg, var(--cp-accent-soft), var(--cp-surface));
+    border: 2px solid var(--cp-accent); border-radius: 20px;
+    padding: 28px 20px; text-align: center; margin: 14px 0;
+  }
+  .result-emoji { font-size: 3.4rem; }
+  .result-title { font-size: 1.45rem; font-weight: 800; margin: 6px 0 2px; }
+  .result-score { font-size: 2.6rem; font-weight: 800; color: var(--cp-accent); line-height: 1.2; }
+  .result-score .unit { font-size: 1.1rem; }
+  .result-comment { margin: 10px 0 4px; }
+  .result-best { color: var(--cp-muted); font-size: .92rem; }
+  .result-best .new-record { color: var(--cp-accent); font-weight: 800; }
+  .result-brand { color: var(--cp-muted); font-size: .78rem; margin-top: 14px; }
+  .result-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .hidden { display: none; }
+  #copy-msg { color: var(--cp-accent); font-size: .9rem; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<div class="cp-wrap">
+  <p><a class="cp-back" href="https://shimokei.github.io/content-platform/">← あそびば トップへ</a></p>
+
+  <!-- モード選択 -->
+  <section id="screen-home">
+    <div class="cp-card">
+      <span class="cp-tag">ゲーム</span>
+      <h2>反応速度＆10秒連打テスト</h2>
+      <p>サクッと測れる2つのスコアアタック。あなたの反射神経と連打力に「称号」が付きます。結果カードをスクショしてシェアしよう。</p>
+      <p class="cp-meta">所要時間：1プレイ約10〜20秒 ／ スマホのタップだけでOK</p>
+    </div>
+    <div class="mode-grid">
+      <button class="mode-btn" id="btn-mode-reaction" type="button">
+        <span class="mode-name">⚡ 反応速度テスト</span>
+        <span class="mode-desc">赤い画面が緑に変わったら、すかさずタップ。反応タイム（ms）を計測します。</span>
+        <span class="mode-best" id="best-reaction-label">ベスト記録：まだありません</span>
+      </button>
+      <button class="mode-btn" id="btn-mode-tap" type="button">
+        <span class="mode-name">👆 10秒連打テスト</span>
+        <span class="mode-desc">スタートしたら10秒間ひたすらタップ。何回叩けるか計測します。</span>
+        <span class="mode-best" id="best-tap-label">ベスト記録：まだありません</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 反応速度：プレイ画面 -->
+  <section id="screen-reaction" class="hidden">
+    <div class="cp-card">
+      <div class="play-area" id="reaction-area">
+        <div class="big" id="reaction-big">タップでスタート</div>
+        <div class="sub" id="reaction-sub">緑に変わったらすぐにタップ！早すぎるとフライングです</div>
+      </div>
+      <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-reaction-back" type="button">モード選択に戻る</button></p>
+    </div>
+  </section>
+
+  <!-- 10秒連打：プレイ画面 -->
+  <section id="screen-tap" class="hidden">
+    <div class="cp-card">
+      <div class="play-area" id="tap-area">
+        <div class="big" id="tap-big">タップでスタート</div>
+        <div class="tap-count hidden" id="tap-count">0</div>
+        <div class="time-left hidden" id="tap-time"></div>
+        <div class="sub" id="tap-sub">合図と同時に10秒間の連打が始まります</div>
+      </div>
+      <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-tap-back" type="button">モード選択に戻る</button></p>
+    </div>
+  </section>
+
+  <!-- 結果画面 -->
+  <section id="screen-result" class="hidden">
+    <div class="result-card">
+      <div class="result-emoji" id="r-emoji"></div>
+      <div class="result-title" id="r-title"></div>
+      <div class="result-score" id="r-score"></div>
+      <p class="result-comment" id="r-comment"></p>
+      <p class="result-best" id="r-best"></p>
+      <div class="result-brand">反応速度＆10秒連打テスト | あそびば</div>
+    </div>
+    <div class="result-actions">
+      <button class="cp-btn" id="btn-copy" type="button">結果をコピーしてシェア</button>
+      <button class="cp-btn secondary" id="btn-retry" type="button">もう一度プレイ</button>
+      <button class="cp-btn secondary" id="btn-home" type="button">モード選択に戻る</button>
+    </div>
+    <p id="copy-msg"></p>
+  </section>
+
+  <footer class="cp-footer">あそびば</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var LS_REACTION = "rtl_best_reaction_ms";
+  var LS_TAP = "rtl_best_tap_count";
+
+  function loadBest(key) {
+    try {
+      var v = localStorage.getItem(key);
+      return v === null ? null : Number(v);
+    } catch (e) { return null; }
+  }
+  function saveBest(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (e) { /* 保存できなくても続行 */ }
+  }
+
+  var screens = {
+    home: document.getElementById("screen-home"),
+    reaction: document.getElementById("screen-reaction"),
+    tap: document.getElementById("screen-tap"),
+    result: document.getElementById("screen-result")
+  };
+  function show(name) {
+    Object.keys(screens).forEach(function (k) { screens[k].classList.add("hidden"); });
+    screens[name].classList.remove("hidden");
+    window.scrollTo(0, 0);
+  }
+
+  function refreshBestLabels() {
+    var br = loadBest(LS_REACTION);
+    var bt = loadBest(LS_TAP);
+    document.getElementById("best-reaction-label").textContent =
+      br === null ? "ベスト記録：まだありません" : "ベスト記録：" + br + " ms";
+    document.getElementById("best-tap-label").textContent =
+      bt === null ? "ベスト記録：まだありません" : "ベスト記録：" + bt + " 回";
+  }
+
+  /* ---------- 結果表示 ---------- */
+  var lastMode = "reaction";
+  var lastShareText = "";
+
+  function showResult(opts) {
+    lastMode = opts.mode;
+    document.getElementById("r-emoji").textContent = opts.emoji;
+    document.getElementById("r-title").textContent = "称号「" + opts.title + "」";
+    document.getElementById("r-score").innerHTML = opts.scoreHtml;
+    document.getElementById("r-comment").textContent = opts.comment;
+    var bestEl = document.getElementById("r-best");
+    if (opts.isNewRecord) {
+      bestEl.innerHTML = '<span class="new-record">🎉 ベスト記録更新！</span> ' + opts.bestText;
+    } else {
+      bestEl.textContent = opts.bestText;
+    }
+    document.getElementById("copy-msg").textContent = "";
+    lastShareText = opts.shareText;
+    show("result");
+    refreshBestLabels();
+    if (typeof window.cpTrack === "function") {
+      window.cpTrack(opts.mode + "_complete", { score: opts.rawScore });
+    }
+  }
+
+  /* ---------- 反応速度モード ---------- */
+  var reactionArea = document.getElementById("reaction-area");
+  var reactionBig = document.getElementById("reaction-big");
+  var reactionSub = document.getElementById("reaction-sub");
+  var rState = "idle"; // idle | waiting | go
+  var rTimer = null;
+  var rStartAt = 0;
+
+  function reactionReset() {
+    if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
+    rState = "idle";
+    reactionArea.className = "play-area";
+    reactionBig.textContent = "タップでスタート";
+    reactionSub.textContent = "緑に変わったらすぐにタップ！早すぎるとフライングです";
+  }
+
+  function reactionRank(ms) {
+    if (ms < 180) return { emoji: "⚡", title: "稲妻ハンター", comment: "神速の反射神経。人間の平均（目安250ms前後）を大きく上回る速さです。" };
+    if (ms < 220) return { emoji: "🐆", title: "チーター級", comment: "かなりの俊敏さ。スポーツ選手並みの反応スピードです。" };
+    if (ms < 260) return { emoji: "🏃", title: "アスリート級", comment: "平均より速い反応。いい反射神経をしています。" };
+    if (ms < 300) return { emoji: "🙂", title: "しっかり反応タイプ", comment: "平均的な反応速度。もう少しでアスリート級です。" };
+    if (ms < 350) return { emoji: "🐢", title: "のんびり屋", comment: "少しゆっくりめ。画面の変化をもっと凝視してみよう。" };
+    return { emoji: "🦥", title: "スロースターター", comment: "かなりマイペースな反応。眠いときは無理せず、もう一度挑戦！" };
+  }
+
+  reactionArea.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    if (rState === "idle") {
+      rState = "waiting";
+      reactionArea.className = "play-area waiting";
+      reactionBig.textContent = "待て…";
+      reactionSub.textContent = "緑に変わるまでタップしちゃダメ";
+      rTimer = setTimeout(function () {
+        rState = "go";
+        rStartAt = performance.now();
+        reactionArea.className = "play-area go";
+        reactionBig.textContent = "タップ！";
+        reactionSub.textContent = "今すぐタップ！";
+      }, 1200 + Math.random() * 2800);
+    } else if (rState === "waiting") {
+      // フライング
+      if (rTimer !== null) { clearTimeout(rTimer); rTimer = null; }
+      rState = "idle";
+      reactionArea.className = "play-area";
+      reactionBig.textContent = "フライング！";
+      reactionSub.textContent = "早すぎました。タップでもう一度スタート";
+    } else if (rState === "go") {
+      var ms = Math.round(performance.now() - rStartAt);
+      rState = "idle";
+      var rank = reactionRank(ms);
+      var prevBest = loadBest(LS_REACTION);
+      var isNew = prevBest === null || ms < prevBest;
+      if (isNew) { saveBest(LS_REACTION, ms); }
+      var best = isNew ? ms : prevBest;
+      var bestText = isNew
+        ? "今回の " + ms + " ms が新しいベストです"
+        : "あなたのベストは " + best + " ms（あと " + (ms - best) + " ms 縮めれば更新）";
+      showResult({
+        mode: "reaction",
+        emoji: rank.emoji,
+        title: rank.title,
+        scoreHtml: ms + ' <span class="unit">ms</span>',
+        comment: rank.comment,
+        isNewRecord: isNew,
+        bestText: bestText,
+        rawScore: ms,
+        shareText: "【反応速度テスト】私の反応速度は " + ms + "ms、称号は「" + rank.title + "」でした！ #反応速度テスト " + location.href
+      });
+    }
+  });
+
+  /* ---------- 10秒連打モード ---------- */
+  var tapArea = document.getElementById("tap-area");
+  var tapBig = document.getElementById("tap-big");
+  var tapCountEl = document.getElementById("tap-count");
+  var tapTimeEl = document.getElementById("tap-time");
+  var tapSub = document.getElementById("tap-sub");
+  var tState = "idle"; // idle | running
+  var tCount = 0;
+  var tEndsAt = 0;
+  var tInterval = null;
+
+  function tapReset() {
+    if (tInterval !== null) { clearInterval(tInterval); tInterval = null; }
+    tState = "idle";
+    tCount = 0;
+    tapArea.className = "play-area";
+    tapBig.textContent = "タップでスタート";
+    tapBig.classList.remove("hidden");
+    tapCountEl.classList.add("hidden");
+    tapTimeEl.classList.add("hidden");
+    tapSub.textContent = "合図と同時に10秒間の連打が始まります";
+  }
+
+  function tapRank(count) {
+    if (count >= 70) return { emoji: "🔥", title: "連打の達人", comment: "毎秒7回超えの連打。指の速さは本物です。" };
+    if (count >= 55) return { emoji: "🚀", title: "高速タッパー", comment: "かなりの連打力。達人まであと少し。" };
+    if (count >= 40) return { emoji: "💪", title: "なかなかの連打力", comment: "平均以上の連打スピード。リズムを掴めばまだ伸びます。" };
+    if (count >= 25) return { emoji: "👆", title: "平均的タッパー", comment: "標準的な連打力。一定のリズムで叩くのがコツです。" };
+    return { emoji: "🐌", title: "ゆっくりタッパー", comment: "マイペースな連打。指1本より2本交互も試してみよう。" };
+  }
+
+  function tapFinish() {
+    if (tInterval !== null) { clearInterval(tInterval); tInterval = null; }
+    tState = "idle";
+    var count = tCount;
+    var rank = tapRank(count);
+    var prevBest = loadBest(LS_TAP);
+    var isNew = prevBest === null || count > prevBest;
+    if (isNew) { saveBest(LS_TAP, count); }
+    var best = isNew ? count : prevBest;
+    var bestText = isNew
+      ? "今回の " + count + " 回が新しいベストです"
+      : "あなたのベストは " + best + " 回（あと " + (best - count + 1) + " 回で更新）";
+    showResult({
+      mode: "tap",
+      emoji: rank.emoji,
+      title: rank.title,
+      scoreHtml: count + ' <span class="unit">回 / 10秒</span>',
+      comment: rank.comment,
+      isNewRecord: isNew,
+      bestText: bestText,
+      rawScore: count,
+      shareText: "【10秒連打テスト】私は10秒で " + count + " 回タップ、称号は「" + rank.title + "」でした！ #10秒連打 " + location.href
+    });
+  }
+
+  tapArea.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    if (tState === "idle") {
+      tState = "running";
+      tCount = 1;
+      tEndsAt = performance.now() + 10000;
+      tapArea.className = "play-area running";
+      tapBig.classList.add("hidden");
+      tapCountEl.classList.remove("hidden");
+      tapTimeEl.classList.remove("hidden");
+      tapCountEl.textContent = "1";
+      tapTimeEl.textContent = "残り 10.0 秒";
+      tapSub.textContent = "叩け！叩け！叩け！";
+      tInterval = setInterval(function () {
+        var left = tEndsAt - performance.now();
+        if (left <= 0) {
+          tapTimeEl.textContent = "残り 0.0 秒";
+          tapFinish();
+        } else {
+          tapTimeEl.textContent = "残り " + (left / 1000).toFixed(1) + " 秒";
+        }
+      }, 50);
+    } else if (tState === "running") {
+      if (performance.now() < tEndsAt) {
+        tCount++;
+        tapCountEl.textContent = String(tCount);
+      }
+    }
+  });
+
+  /* ---------- 画面遷移 ---------- */
+  document.getElementById("btn-mode-reaction").addEventListener("click", function () {
+    reactionReset();
+    show("reaction");
+  });
+  document.getElementById("btn-mode-tap").addEventListener("click", function () {
+    tapReset();
+    show("tap");
+  });
+  document.getElementById("btn-reaction-back").addEventListener("click", function () {
+    reactionReset();
+    show("home");
+  });
+  document.getElementById("btn-tap-back").addEventListener("click", function () {
+    tapReset();
+    show("home");
+  });
+  document.getElementById("btn-retry").addEventListener("click", function () {
+    if (lastMode === "reaction") { reactionReset(); show("reaction"); }
+    else { tapReset(); show("tap"); }
+  });
+  document.getElementById("btn-home").addEventListener("click", function () { show("home"); });
+
+  document.getElementById("btn-copy").addEventListener("click", function () {
+    var msg = document.getElementById("copy-msg");
+    function done() { msg.textContent = "コピーしました。SNSに貼ってシェアできます。"; }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = lastShareText;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch (err) { msg.textContent = lastShareText; }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastShareText).then(done, fallback);
+    } else { fallback(); }
+  });
+
+  refreshBestLabels();
+})();
+</script>
+</body>
+</html>
