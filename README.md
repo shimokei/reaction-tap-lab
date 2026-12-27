@@ -20,7 +20,7 @@
 ├── assets/
 │   ├── common.css              # あそびば共通スタイル
 │   ├── analytics.js            # アクセス計測の差し込み口（現状プレースホルダ・外部送信なし）
-│   ├── img/                    # 生成イラスト（hero.webp=キーイラスト、astro.webp=結果用、ogp.jpg=OGP）
+│   ├── img/                    # ドット絵スプライト（hero-pixel.png=ヒーローシーン、astro-pixel.png=結果用、rocket-sheet.png=炎3フレーム、star-sheet.png=星4フレーム、ogp.jpg=OGP）
 │   └── sounds/                 # 生成音源（crackle1-4.mp3=パリパリ音、fanfare.mp3=達成ファンファーレ）
 └── .github/workflows/pages.yml # push → チェック → GitHub Pages 自動デプロイ
 ```
