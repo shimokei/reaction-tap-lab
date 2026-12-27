@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>反応速度＆10秒連打テスト | あそびば</title>
 <meta name="description" content="あなたの反応速度は何ミリ秒？合図にタップする反応速度テストと、10秒で何回タップできるか競う連打テスト。称号付き結果カードでシェアしよう。">
 <meta property="og:title" content="反応速度＆10秒連打テスト | あそびば">
@@ -11,6 +11,28 @@
 <link rel="stylesheet" href="assets/common.css">
 <script src="assets/analytics.js"></script>
 <style>
+  /* ===== ダブルタップ拡大・タップ遅延対策（全要素） ===== */
+  html, body, button, a, .play-area, .mode-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .play-area, .mode-btn, .cp-btn { user-select: none; -webkit-user-select: none; }
+
+  /* ===== ゲームテーマ（ダーク×ネオン）※あそびば共通の枠組みは維持 ===== */
+  body {
+    --cp-bg: #0b1020;
+    --cp-surface: #151c33;
+    --cp-text: #f2f5ff;
+    --cp-muted: #9aa7c7;
+    --cp-border: #2c3a5e;
+    --cp-accent: #ffb020;
+    --cp-accent-soft: #232c4d;
+    background: radial-gradient(1200px 600px at 50% -10%, #1c2a52 0%, #0b1020 55%) fixed, #0b1020;
+    color: var(--cp-text);
+  }
+  .cp-card { box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .cp-tag { background: rgba(255,176,32,.16); color: var(--cp-accent); }
+
   .mode-grid { display: grid; gap: 12px; }
   .mode-btn {
     display: block; width: 100%; text-align: left; cursor: pointer;
@@ -22,35 +44,48 @@
   .mode-btn .mode-name { font-weight: 800; font-size: 1.1rem; display: block; }
   .mode-btn .mode-desc { color: var(--cp-muted); font-size: .88rem; display: block; margin-top: 2px; }
   .mode-btn .mode-best { color: var(--cp-accent); font-size: .88rem; font-weight: 700; display: block; margin-top: 6px; }
+  #btn-mode-reaction { border-left: 6px solid #22e6a8; }
+  #btn-mode-reaction .mode-best { color: #22e6a8; }
+  #btn-mode-tap { border-left: 6px solid #ff5d8f; }
+  #btn-mode-tap .mode-best { color: #ff5d8f; }
 
   .play-area {
-    border-radius: var(--cp-radius); padding: 40px 16px; text-align: center;
+    border-radius: 20px; padding: 40px 16px; text-align: center;
     cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation; border: 1px solid var(--cp-border);
-    background: var(--cp-surface); color: var(--cp-text); min-height: 220px;
-    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px;
+    touch-action: manipulation; border: 2px solid var(--cp-border);
+    background: var(--cp-surface); color: var(--cp-text); min-height: 300px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px;
   }
-  .play-area .big { font-size: 1.6rem; font-weight: 800; }
-  .play-area .sub { color: var(--cp-muted); font-size: .92rem; }
-  .play-area.waiting { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .play-area .big { font-size: 2rem; font-weight: 800; letter-spacing: .02em; }
+  .play-area .sub { color: var(--cp-muted); font-size: .95rem; }
+  .play-area.waiting { background: #8f1d12; border-color: #ff4b33; color: #fff; box-shadow: 0 0 32px rgba(255,75,51,.35) inset; }
   .play-area.waiting .sub { color: #ffd9d3; }
-  .play-area.go { background: #1e9e57; border-color: #1e9e57; color: #fff; }
+  .play-area.go { background: #0d7a43; border-color: #22e6a8; color: #fff; box-shadow: 0 0 42px rgba(34,230,168,.55); }
   .play-area.go .sub { color: #d2f2df; }
-  .play-area.running { background: var(--cp-accent-soft); border-color: var(--cp-accent); }
-  .tap-count { font-size: 3.2rem; font-weight: 800; line-height: 1; }
-  .time-left { font-size: 1.05rem; font-weight: 700; color: var(--cp-accent); }
+  .play-area.go .big { text-shadow: 0 0 18px rgba(34,230,168,.9); }
+  .play-area.running { background: #2a1530; border-color: #ff5d8f; box-shadow: 0 0 32px rgba(255,93,143,.30); }
+  .tap-count { font-size: 4.6rem; font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 0 22px rgba(255,93,143,.8); }
+  .tap-count.pop { animation: tap-pop .12s ease-out; }
+  @keyframes tap-pop { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  .time-left { font-size: 1.15rem; font-weight: 800; color: #ffb020; }
+  .time-bar { width: 100%; max-width: 420px; height: 10px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .time-bar > div { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff5d8f, #ffb020); transition: width .05s linear; }
 
   /* 結果カード（スクショ前提で見栄えよく） */
   .result-card {
-    background: linear-gradient(135deg, var(--cp-accent-soft), var(--cp-surface));
+    background: linear-gradient(150deg, #1d2a52, #121a30 60%);
     border: 2px solid var(--cp-accent); border-radius: 20px;
+    box-shadow: 0 0 34px rgba(255,176,32,.25), 0 10px 30px rgba(0,0,0,.4);
     padding: 28px 20px; text-align: center; margin: 14px 0;
   }
-  .result-emoji { font-size: 3.4rem; }
-  .result-title { font-size: 1.45rem; font-weight: 800; margin: 6px 0 2px; }
-  .result-score { font-size: 2.6rem; font-weight: 800; color: var(--cp-accent); line-height: 1.2; }
+  .result-emoji { font-size: 3.8rem; filter: drop-shadow(0 0 14px rgba(255,255,255,.35)); }
+  .result-title { font-size: 1.55rem; font-weight: 800; margin: 6px 0 2px; text-shadow: 0 0 16px rgba(255,176,32,.45); }
+  .result-score { font-size: 3rem; font-weight: 800; color: var(--cp-accent); line-height: 1.2; }
   .result-score .unit { font-size: 1.1rem; }
   .result-comment { margin: 10px 0 4px; }
+  .result-mission { font-weight: 800; font-size: 1.05rem; margin: 8px 0 0; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.08); display: inline-block; }
+  .result-mission.achieved { color: #22e6a8; border: 1px solid #22e6a8; box-shadow: 0 0 16px rgba(34,230,168,.35); }
+  .result-mission.missed { color: #ffb020; border: 1px solid rgba(255,176,32,.6); }
   .result-best { color: var(--cp-muted); font-size: .92rem; }
   .result-best .new-record { color: var(--cp-accent); font-weight: 800; }
   .result-brand { color: var(--cp-muted); font-size: .78rem; margin-top: 14px; }
@@ -74,12 +109,12 @@
     <div class="mode-grid">
       <button class="mode-btn" id="btn-mode-reaction" type="button">
         <span class="mode-name">⚡ 反応速度テスト</span>
-        <span class="mode-desc">赤い画面が緑に変わったら、すかさずタップ。反応タイム（ms）を計測します。</span>
+        <span class="mode-desc">🎯 ミッション：緑になったら0.25秒以内にタップしよう。反応タイム（ms）を計測します。</span>
         <span class="mode-best" id="best-reaction-label">ベスト記録：まだありません</span>
       </button>
       <button class="mode-btn" id="btn-mode-tap" type="button">
         <span class="mode-name">👆 10秒連打テスト</span>
-        <span class="mode-desc">スタートしたら10秒間ひたすらタップ。何回叩けるか計測します。</span>
+        <span class="mode-desc">🎯 ミッション：10秒で50回タップを達成しよう。何回叩けるか計測します。</span>
         <span class="mode-best" id="best-tap-label">ベスト記録：まだありません</span>
       </button>
     </div>
@@ -90,7 +125,7 @@
     <div class="cp-card">
       <div class="play-area" id="reaction-area">
         <div class="big" id="reaction-big">タップでスタート</div>
-        <div class="sub" id="reaction-sub">緑に変わったらすぐにタップ！早すぎるとフライングです</div>
+        <div class="sub" id="reaction-sub">🎯 緑になったら0.25秒以内にタップしよう！早すぎるとフライングです</div>
       </div>
       <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-reaction-back" type="button">モード選択に戻る</button></p>
     </div>
@@ -103,7 +138,8 @@
         <div class="big" id="tap-big">タップでスタート</div>
         <div class="tap-count hidden" id="tap-count">0</div>
         <div class="time-left hidden" id="tap-time"></div>
-        <div class="sub" id="tap-sub">合図と同時に10秒間の連打が始まります</div>
+        <div class="time-bar hidden" id="tap-bar-wrap"><div id="tap-bar"></div></div>
+        <div class="sub" id="tap-sub">🎯 10秒で50回タップを達成しよう！合図と同時に連打が始まります</div>
       </div>
       <p style="margin-top:14px"><button class="cp-btn secondary" id="btn-tap-back" type="button">モード選択に戻る</button></p>
     </div>
@@ -115,6 +151,7 @@
       <div class="result-emoji" id="r-emoji"></div>
       <div class="result-title" id="r-title"></div>
       <div class="result-score" id="r-score"></div>
+      <p class="result-mission" id="r-mission"></p>
       <p class="result-comment" id="r-comment"></p>
       <p class="result-best" id="r-best"></p>
       <div class="result-brand">反応速度＆10秒連打テスト | あそびば</div>
@@ -177,6 +214,9 @@
     document.getElementById("r-emoji").textContent = opts.emoji;
     document.getElementById("r-title").textContent = "称号「" + opts.title + "」";
     document.getElementById("r-score").innerHTML = opts.scoreHtml;
+    var missionEl = document.getElementById("r-mission");
+    missionEl.textContent = opts.missionText || "";
+    missionEl.className = "result-mission " + (opts.missionAchieved ? "achieved" : "missed");
     document.getElementById("r-comment").textContent = opts.comment;
     var bestEl = document.getElementById("r-best");
     if (opts.isNewRecord) {
@@ -206,7 +246,7 @@
     rState = "idle";
     reactionArea.className = "play-area";
     reactionBig.textContent = "タップでスタート";
-    reactionSub.textContent = "緑に変わったらすぐにタップ！早すぎるとフライングです";
+    reactionSub.textContent = "🎯 緑になったら0.25秒以内にタップしよう！早すぎるとフライングです";
   }
 
   function reactionRank(ms) {
@@ -254,18 +294,32 @@
         mode: "reaction",
         emoji: rank.emoji,
         title: rank.title,
+        missionAchieved: ms <= 250,
+        missionText: ms <= 250
+          ? "🎯 ミッション達成！（目標：0.25秒以内）"
+          : "🎯 ミッション未達成（目標0.25秒以内まで あと " + (ms - 250) + " ms）",
         scoreHtml: ms + ' <span class="unit">ms</span>',
         comment: rank.comment,
         isNewRecord: isNew,
         bestText: bestText,
         rawScore: ms,
-        shareText: "【反応速度テスト】私の反応速度は " + ms + "ms、称号は「" + rank.title + "」でした！ #反応速度テスト " + location.href
+        shareText: "【反応速度テスト】私の反応速度は " + ms + "ms、称号は「" + rank.title + "」でした！" + (ms <= 250 ? "ミッション（0.25秒以内）達成🎯" : "ミッション（0.25秒以内）は未達成") + " #反応速度テスト " + location.href
       });
     }
   });
 
+  /* ---------- ダブルタップ拡大・長押しメニューの抑止 ---------- */
+  // iOS Safari のジェスチャ拡大を止める
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+
   /* ---------- 10秒連打モード ---------- */
   var tapArea = document.getElementById("tap-area");
+  var tapBarWrap = document.getElementById("tap-bar-wrap");
+  var tapBar = document.getElementById("tap-bar");
+  [reactionArea, tapArea].forEach(function (el) {
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
   var tapBig = document.getElementById("tap-big");
   var tapCountEl = document.getElementById("tap-count");
   var tapTimeEl = document.getElementById("tap-time");
@@ -284,7 +338,9 @@
     tapBig.classList.remove("hidden");
     tapCountEl.classList.add("hidden");
     tapTimeEl.classList.add("hidden");
-    tapSub.textContent = "合図と同時に10秒間の連打が始まります";
+    tapBarWrap.classList.add("hidden");
+    tapBar.style.width = "100%";
+    tapSub.textContent = "🎯 10秒で50回タップを達成しよう！合図と同時に連打が始まります";
   }
 
   function tapRank(count) {
@@ -311,12 +367,16 @@
       mode: "tap",
       emoji: rank.emoji,
       title: rank.title,
+      missionAchieved: count >= 50,
+      missionText: count >= 50
+        ? "🎯 ミッション達成！（目標：10秒で50回）"
+        : "🎯 ミッション未達成（目標50回まで あと " + (50 - count) + " 回）",
       scoreHtml: count + ' <span class="unit">回 / 10秒</span>',
       comment: rank.comment,
       isNewRecord: isNew,
       bestText: bestText,
       rawScore: count,
-      shareText: "【10秒連打テスト】私は10秒で " + count + " 回タップ、称号は「" + rank.title + "」でした！ #10秒連打 " + location.href
+      shareText: "【10秒連打テスト】私は10秒で " + count + " 回タップ、称号は「" + rank.title + "」でした！" + (count >= 50 ? "ミッション（50回）達成🎯" : "ミッション（50回）まであと " + (50 - count) + " 回") + " #10秒連打 " + location.href
     });
   }
 
@@ -330,6 +390,8 @@
       tapBig.classList.add("hidden");
       tapCountEl.classList.remove("hidden");
       tapTimeEl.classList.remove("hidden");
+      tapBarWrap.classList.remove("hidden");
+      tapBar.style.width = "100%";
       tapCountEl.textContent = "1";
       tapTimeEl.textContent = "残り 10.0 秒";
       tapSub.textContent = "叩け！叩け！叩け！";
@@ -337,15 +399,20 @@
         var left = tEndsAt - performance.now();
         if (left <= 0) {
           tapTimeEl.textContent = "残り 0.0 秒";
+          tapBar.style.width = "0%";
           tapFinish();
         } else {
           tapTimeEl.textContent = "残り " + (left / 1000).toFixed(1) + " 秒";
+          tapBar.style.width = Math.max(0, left / 100) + "%";
         }
       }, 50);
     } else if (tState === "running") {
       if (performance.now() < tEndsAt) {
         tCount++;
         tapCountEl.textContent = String(tCount);
+        tapCountEl.classList.remove("pop");
+        void tapCountEl.offsetWidth;
+        tapCountEl.classList.add("pop");
       }
     }
   });
